@@ -292,6 +292,7 @@ export default function AdminObjectForm() {
           <input
             id="title"
             className={styles.input}
+            placeholder="Например, Офис на Тверской"
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
             required
@@ -326,6 +327,7 @@ export default function AdminObjectForm() {
             className={styles.input}
             type="number"
             max={2147483647}
+            placeholder="0"
             value={form.price}
             onChange={(e) => setForm({ ...form, price: e.target.value })}
             required
@@ -344,6 +346,7 @@ export default function AdminObjectForm() {
             min="0"
             max="100"
             maxLength={3}
+            placeholder="0"
             value={form.yieldPercent}
             onChange={(e) => {
               const val = e.target.value.replace(/[^\d]/g, '');
@@ -363,6 +366,7 @@ export default function AdminObjectForm() {
           <input
             id="location"
             className={styles.input}
+            placeholder="Москва, ул. Тверская, 10"
             value={form.location}
             onChange={(e) => setForm({ ...form, location: e.target.value })}
             required
@@ -393,6 +397,7 @@ export default function AdminObjectForm() {
             id="area"
             className={styles.input}
             type="number"
+            placeholder="0"
             value={form.area}
             onChange={(e) => setForm({ ...form, area: e.target.value })}
             required
@@ -408,6 +413,7 @@ export default function AdminObjectForm() {
             id="monthlyRent"
             className={styles.input}
             type="number"
+            placeholder="0"
             value={form.monthlyRent}
             onChange={(e) => setForm({ ...form, monthlyRent: e.target.value })}
           />
@@ -419,6 +425,7 @@ export default function AdminObjectForm() {
             id="annualRevenue"
             className={styles.input}
             type="number"
+            placeholder="0"
             value={form.annualRevenue}
             onChange={(e) => setForm({ ...form, annualRevenue: e.target.value })}
           />
@@ -454,6 +461,7 @@ export default function AdminObjectForm() {
           <input
             id="anchorTenantName"
             className={styles.input}
+            placeholder="Например, Пятёрочка"
             value={form.anchorTenantName}
             onChange={(e) => setForm({ ...form, anchorTenantName: e.target.value })}
           />
@@ -479,6 +487,7 @@ export default function AdminObjectForm() {
           <textarea
             id="description"
             className={styles.textarea}
+            placeholder="Подробное описание объекта"
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             rows={4}
@@ -506,6 +515,7 @@ export default function AdminObjectForm() {
               id="placementPrice"
               className={styles.input}
               type="number"
+              placeholder="0"
               value={placementPrice}
               onChange={(e) => setPlacementPrice(e.target.value)}
             />

@@ -196,6 +196,7 @@ export default function AdminCaseForm() {
           <input
             id="title"
             className={styles.input}
+            placeholder="Например, Офис на Тверской"
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
             required
@@ -210,6 +211,7 @@ export default function AdminCaseForm() {
           <input
             id="location"
             className={styles.input}
+            placeholder="Москва, ул. Тверская, 10"
             value={form.location}
             onChange={(e) => setForm({ ...form, location: e.target.value })}
           />
@@ -223,6 +225,7 @@ export default function AdminCaseForm() {
             type="number"
             min="0"
             max={2147483647}
+            placeholder="0"
             value={form.price}
             onChange={(e) => setForm({ ...form, price: e.target.value })}
             aria-invalid={!!fieldErrors.price}
@@ -236,6 +239,7 @@ export default function AdminCaseForm() {
           <textarea
             id="description"
             className={styles.textarea}
+            placeholder="Подробное описание объекта"
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             rows={4}

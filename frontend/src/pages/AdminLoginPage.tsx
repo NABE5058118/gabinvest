@@ -41,6 +41,7 @@ export default function AdminLoginPage() {
           <input
             id="admin-login"
             className={styles.input}
+            placeholder="Введите логин"
             value={login}
             onChange={(e) => setLogin(e.target.value)}
             required
@@ -54,6 +55,7 @@ export default function AdminLoginPage() {
               id="admin-password"
               className={styles.input}
               type={passwordVisible ? 'text' : 'password'}
+              placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

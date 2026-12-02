@@ -71,6 +71,7 @@ export default function LoginPage() {
               id="login"
               className={styles.input}
               type="text"
+              placeholder="Телефон или email"
               value={login}
               onChange={(e) => setLogin(e.target.value)}
               required
@@ -84,6 +85,7 @@ export default function LoginPage() {
                 id="password"
                 className={styles.input}
                 type={passwordVisible ? 'text' : 'password'}
+                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
