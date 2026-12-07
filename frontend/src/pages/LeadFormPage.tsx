@@ -100,7 +100,7 @@ export default function LeadFormPage() {
   if (error || !object) {
     return (
       <div className={styles.page}>
-        <Header onBack={() => navigate(-1)} title="Оставить заявку" />
+        <Header onBack={() => navigate(`/objects/${id}`)} title="Оставить заявку" />
         <ErrorState title="Не удалось загрузить объект" description={error || undefined} onRetry={fetchObject} />
       </div>
     );
@@ -137,7 +137,7 @@ export default function LeadFormPage() {
 
   return (
     <main className={styles.page}>
-      <Header onBack={() => navigate(-1)} title="Оставить заявку">
+      <Header onBack={() => navigate(`/objects/${id}`)} title="Оставить заявку">
         {object && <div className={styles.objectTitle}>{object.title}</div>}
       </Header>
 
@@ -205,7 +205,7 @@ export default function LeadFormPage() {
         <button
           type="button"
           className={styles.cancelBtn}
-          onClick={() => navigate(-1)}
+          onClick={() => navigate(`/objects/${id}`)}
         >
           Отмена
         </button>

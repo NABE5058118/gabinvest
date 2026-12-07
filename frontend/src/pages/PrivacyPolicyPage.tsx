@@ -8,7 +8,7 @@ export default function PrivacyPolicyPage() {
   return (
     <div className={styles.page}>
       <div style={{ maxWidth: 900, margin: '0 auto', padding: 24 }}>
-        <Header onBack={() => navigate(-1)} title="Политика конфиденциальности" />
+        <Header onBack={() => navigate('/')} title="Политика конфиденциальности" />
 
         <div>
           <h2>ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ в отношении обработки персональных данных</h2>

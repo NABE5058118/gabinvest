@@ -102,7 +102,7 @@ export default function RegisterPage() {
 
   return (
     <div className={styles.page}>
-      <Header onBack={() => navigate(-1)} title="Регистрация" />
+      <Header onBack={() => navigate('/')} title="Регистрация" />
 
       <div className={styles.form}>
         {error && <div className={styles.error} role="status" aria-live="polite">{error}</div>}

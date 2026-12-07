@@ -1,17 +1,23 @@
 export interface ObjectType {
   id: string;
   title: string;
+  dealType?: 'sale' | 'rent';
   type: string;
-  price: number;
-  yieldPercent: number;
+  price?: number | null;
+  priceLabel?: string | null;
+  pricePerSqm?: number | null;
+  pricePerSqmMin?: number | null;
   location: string;
   city?: string;
-  area: number;
+  area?: number | null;
+  landArea?: number | null;
+  cadastreNumber?: string | null;
+  paybackYears?: number | null;
   image?: string;
   description?: string;
   monthlyRent?: number;
   annualRevenue?: number;
-  leaseEndDate?: string;
+  leaseEndYear?: number | null;
   anchorTenantName?: string;
   priceIndicator?: 'below_market' | 'market' | 'above_market';
   images?: Array<{ id: string; url: string; sort: number }>;

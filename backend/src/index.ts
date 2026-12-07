@@ -86,7 +86,7 @@ async function validateSchema() {
 
     const requiredColumns: Record<string, string[]> = {
       User: ['id', 'telegramId', 'phone', 'email', 'passwordHash', 'firstName', 'lastName', 'username'],
-      Object: ['id', 'title', 'type', 'price', 'yieldPercent', 'location', 'city', 'area', 'createdAt'],
+      Object: ['id', 'title', 'dealType', 'type', 'price', 'priceLabel', 'pricePerSqm', 'pricePerSqmMin', 'location', 'city', 'area', 'landArea', 'cadastreNumber', 'paybackYears', 'createdAt'],
       Moderation: ['objectId', 'status'],
       Lead: ['id', 'objectId', 'userId', 'clientId', 'name', 'phone', 'status', 'createdAt'],
       Attribution: ['id', 'userId', 'telegramId', 'firstSeenAt'],

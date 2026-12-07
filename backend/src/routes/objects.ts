@@ -31,20 +31,20 @@ const catalogQuerySchema = z.object({
   maxPrice: z.coerce.number().finite().int().min(0).max(2_147_483_647).optional(),
   city: z.string().max(120).optional(),
   anchorTenant: z.string().max(120).optional(),
-  minArea: z.coerce.number().finite().int().min(0).max(1_000_000).optional(),
-  maxArea: z.coerce.number().finite().int().min(0).max(1_000_000).optional(),
-  minYield: z.coerce.number().finite().min(0).max(100).optional(),
-  maxYield: z.coerce.number().finite().min(0).max(100).optional(),
-  leaseEndBefore: z.string().max(40).refine((value) => !Number.isNaN(Date.parse(value)), 'Invalid leaseEndBefore').optional(),
-  leaseEndAfter: z.string().max(40).refine((value) => !Number.isNaN(Date.parse(value)), 'Invalid leaseEndAfter').optional(),
-  sortBy: z.enum(['createdAt', 'price', 'area', 'yieldPercent', 'leaseEndDate']).default('createdAt'),
+  minArea: z.coerce.number().finite().min(0).max(1_000_000).optional(),
+  maxArea: z.coerce.number().finite().min(0).max(1_000_000).optional(),
+  minLandArea: z.coerce.number().finite().min(0).max(1_000_000).optional(),
+  maxLandArea: z.coerce.number().finite().min(0).max(1_000_000).optional(),
+  leaseEndYearBefore: z.coerce.number().int().min(1900).max(2100).optional(),
+  leaseEndYearAfter: z.coerce.number().int().min(1900).max(2100).optional(),
+  sortBy: z.enum(['createdAt', 'price', 'area', 'landArea', 'leaseEndYear']).default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 }).refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
   message: 'minPrice must be less than or equal to maxPrice',
 }).refine((q) => q.minArea === undefined || q.maxArea === undefined || q.minArea <= q.maxArea, {
   message: 'minArea must be less than or equal to maxArea',
-}).refine((q) => q.minYield === undefined || q.maxYield === undefined || q.minYield <= q.maxYield, {
-  message: 'minYield must be less than or equal to maxYield',
+}).refine((q) => q.minLandArea === undefined || q.maxLandArea === undefined || q.minLandArea <= q.maxLandArea, {
+  message: 'minLandArea must be less than or equal to maxLandArea',
 });
 
 router.get('/', async (req: Request, res: Response) => {
@@ -69,10 +69,10 @@ router.get('/', async (req: Request, res: Response) => {
       if (q.minArea !== undefined) where.area.gte = q.minArea;
       if (q.maxArea !== undefined) where.area.lte = q.maxArea;
     }
-    if (q.minYield !== undefined || q.maxYield !== undefined) {
-      where.yieldPercent = {};
-      if (q.minYield !== undefined) where.yieldPercent.gte = q.minYield;
-      if (q.maxYield !== undefined) where.yieldPercent.lte = q.maxYield;
+    if (q.minLandArea !== undefined || q.maxLandArea !== undefined) {
+      where.landArea = {};
+      if (q.minLandArea !== undefined) where.landArea.gte = q.minLandArea;
+      if (q.maxLandArea !== undefined) where.landArea.lte = q.maxLandArea;
     }
     if (q.city) where.city = q.city;
     if (q.anchorTenant) {
@@ -81,10 +81,10 @@ router.get('/', async (req: Request, res: Response) => {
         { tenants: { some: { name: { contains: q.anchorTenant, mode: 'insensitive' } } } },
       ];
     }
-    if (q.leaseEndBefore || q.leaseEndAfter) {
-      where.leaseEndDate = {};
-      if (q.leaseEndBefore) where.leaseEndDate.lte = new Date(q.leaseEndBefore);
-      if (q.leaseEndAfter) where.leaseEndDate.gte = new Date(q.leaseEndAfter);
+    if (q.leaseEndYearBefore !== undefined || q.leaseEndYearAfter !== undefined) {
+      where.leaseEndYear = {};
+      if (q.leaseEndYearBefore !== undefined) where.leaseEndYear.lte = q.leaseEndYearBefore;
+      if (q.leaseEndYearAfter !== undefined) where.leaseEndYear.gte = q.leaseEndYearAfter;
     }
 
     const cacheKey = `catalog:${JSON.stringify(q)}`;
@@ -95,9 +95,35 @@ router.get('/', async (req: Request, res: Response) => {
           orderBy: { [q.sortBy]: q.sortOrder } as any,
           skip: (q.page - 1) * q.limit,
           take: q.limit,
-          include: {
+          select: {
+            id: true,
+            title: true,
+            dealType: true,
+            type: true,
+            price: true,
+            priceLabel: true,
+            pricePerSqm: true,
+            pricePerSqmMin: true,
+            location: true,
+            city: true,
+            area: true,
+            landArea: true,
+            cadastreNumber: true,
+            paybackYears: true,
+            image: true,
+            description: true,
+            monthlyRent: true,
+            annualRevenue: true,
+            leaseEndYear: true,
+            anchorTenantName: true,
+            priceIndicator: true,
+            createdAt: true,
+            updatedAt: true,
+            offerFileUrl: true,
+            offerFileName: true,
+            offerFileType: true,
             images: { orderBy: { sort: 'asc' } },
-            tenants: true,
+            tenants: { select: { id: true, name: true, isAnchor: true, category: true } },
             moderation: { select: { status: true } },
           },
         }),
@@ -162,18 +188,31 @@ router.get('/:id', async (req: Request, res: Response) => {
       select: {
         id: true,
         title: true,
+        dealType: true,
         type: true,
         price: true,
-        yieldPercent: true,
+        priceLabel: true,
+        pricePerSqm: true,
+        pricePerSqmMin: true,
         location: true,
         city: true,
         area: true,
+        landArea: true,
+        cadastreNumber: true,
+        paybackYears: true,
         image: true,
         description: true,
+        monthlyRent: true,
+        annualRevenue: true,
+        leaseEndYear: true,
         anchorTenantName: true,
         priceIndicator: true,
         createdAt: true,
         updatedAt: true,
+        offerFileUrl: true,
+        offerFileName: true,
+        offerFileType: true,
+        commercialOffer: { select: { id: true, objectId: true, content: true } },
         images: { orderBy: { sort: 'asc' } },
         moderation: { select: { status: true } },
       },

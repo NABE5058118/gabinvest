@@ -3,22 +3,27 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Header from '@components/Header';
 import { adminApi } from '@utils/adminApi';
-import { CITIES } from '../../data/cities';
+import { CITIES, OBJECT_TYPES } from '../../data/cities';
 import styles from '@styles/AdminObjectForm.module.css';
 
 type ObjectItem = {
   id: string;
   title: string;
+  dealType: 'sale' | 'rent';
   type: string;
-  price: number;
-  yieldPercent: number;
+  price?: number | null;
+  priceLabel?: string | null;
+  pricePerSqm?: number | null;
+  pricePerSqmMin?: number | null;
   location: string;
   city?: string;
-  area: number;
+  area?: number | null;
+  landArea?: number | null;
+  cadastreNumber?: string | null;
+  paybackYears?: number | null;
   monthlyRent?: number;
   annualRevenue?: number;
-  leaseStartDate?: string;
-  leaseEndDate?: string;
+  leaseEndYear?: number | null;
   anchorTenantName?: string;
   priceIndicator?: string;
   description?: string;
@@ -33,16 +38,22 @@ export default function AdminObjectForm() {
   const navigate = useNavigate();
   const [form, setForm] = useState({
     title: '',
+    dealType: 'sale' as 'sale' | 'rent',
     type: 'Офис',
     price: '',
-    yieldPercent: '',
+    priceLabel: '',
+    pricePerSqm: '',
+    pricePerSqmMin: '',
+    priceMode: 'hasPrice' as 'hasPrice' | 'onRequest',
     location: '',
     city: '',
     area: '',
+    landArea: '',
+    cadastreNumber: '',
+    paybackYears: '',
     monthlyRent: '',
     annualRevenue: '',
-    leaseStartDate: '',
-    leaseEndDate: '',
+    leaseEndYear: '',
     anchorTenantName: '',
     priceIndicator: '',
     description: '',
@@ -66,30 +77,41 @@ export default function AdminObjectForm() {
     setError(null);
     setFieldErrors({});
     setToast(null);
-  }, [form.title, form.type, form.price, form.yieldPercent, form.location, form.area]);
+  }, [form.title, form.dealType, form.type, form.price, form.priceLabel, form.pricePerSqm, form.pricePerSqmMin, form.location, form.area, form.landArea]);
 
   useEffect(() => {
     if (id && id !== 'new') {
       adminApi.get(`/api/admin/objects/${id}`)
         .then((r) => r.data)
         .then((data: ObjectItem) => {
+          const hasPriceLabel = data.priceLabel && data.priceLabel.trim() !== '';
+          const hasNumericPrice = data.dealType === 'rent'
+            ? (data.pricePerSqm !== null && data.pricePerSqm !== undefined)
+            : (data.price !== null && data.price !== undefined);
+          
           setForm({
             title: data.title,
+            dealType: data.dealType || 'sale',
             type: data.type,
-            price: String(data.price),
-            yieldPercent: String(data.yieldPercent),
+            price: data.price ? String(data.price) : '',
+            priceLabel: data.priceLabel || '',
+            pricePerSqm: data.pricePerSqm ? String(data.pricePerSqm) : '',
+            pricePerSqmMin: data.pricePerSqmMin ? String(data.pricePerSqmMin) : '',
+            priceMode: hasPriceLabel ? 'onRequest' : (hasNumericPrice ? 'hasPrice' : 'hasPrice'),
             location: data.location,
             city: data.city || '',
-            area: String(data.area),
+            area: data.area ? String(data.area) : '',
+            landArea: data.landArea ? String(data.landArea) : '',
+            cadastreNumber: data.cadastreNumber || '',
+            paybackYears: data.paybackYears ? String(data.paybackYears) : '',
             monthlyRent: data.monthlyRent ? String(data.monthlyRent) : '',
             annualRevenue: data.annualRevenue ? String(data.annualRevenue) : '',
-            leaseStartDate: data.leaseStartDate ? data.leaseStartDate.slice(0, 10) : '',
-            leaseEndDate: data.leaseEndDate ? data.leaseEndDate.slice(0, 10) : '',
+            leaseEndYear: data.leaseEndYear ? String(data.leaseEndYear) : '',
             anchorTenantName: data.anchorTenantName || '',
             priceIndicator: data.priceIndicator || '',
             description: data.description || '',
           });
-      setExistingImages((data.images || []).map((img: { id: string; url: string }) => ({ id: img.id, url: img.url })));
+        setExistingImages((data.images || []).map((img: { id: string; url: string }) => ({ id: img.id, url: img.url })));
           if (data.moderation) setModerationStatus(data.moderation.status);
           if (data.placement) {
             setPlacementType(data.placement.type);
@@ -100,31 +122,6 @@ export default function AdminObjectForm() {
         .catch(() => setError('Ошибка загрузки'));
     }
   }, [id]);
-
-  const parseDateInput = (value: string): string => {
-    if (!value) return '';
-    // Normalize any date-like input to YYYY-MM-DD
-    const m = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{1,})$/);
-    if (m) {
-      const day = m[1].padStart(2, '0');
-      const month = m[2].padStart(2, '0');
-      const year = m[3].padStart(4, '0').slice(0, 4);
-      return `${year}-${month}-${day}`;
-    }
-    // Handle YYYY-MM-DD with possible extra year digits (e.g. 2026-10-292026)
-    const isoMatch = value.match(/^(\d{4,})-(\d{1,2})-(\d{1,2})/);
-    if (isoMatch) {
-      const year = isoMatch[1].slice(0, 4);
-      const month = isoMatch[2].padStart(2, '0');
-      const day = isoMatch[3].padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    }
-    return value;
-  };
-
-  const handleDateChange = (field: 'leaseStartDate' | 'leaseEndDate') => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm({ ...form, [field]: parseDateInput(e.target.value) });
-  };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -149,34 +146,55 @@ export default function AdminObjectForm() {
   const validate = (): boolean => {
     const errors: Record<string, string> = {};
     if (!form.title.trim()) errors.title = 'Укажите название';
-    if (!form.type) errors.type = 'Укажите тип';
-    if (form.price === '' || Number(form.price) <= 0) errors.price = 'Укажите корректную цену';
-    if (form.yieldPercent === '' || Number(form.yieldPercent) < 0 || Number(form.yieldPercent) > 100) {
-      errors.yieldPercent = 'Укажите доходность (0-100%)';
+    if (!form.type) errors.type = 'Укажите вид объекта';
+
+    if (form.priceMode === 'hasPrice') {
+      if (form.dealType === 'sale') {
+        if (form.price === '') errors.price = 'Укажите цену';
+        else if (Number(form.price) <= 0 || !Number.isInteger(Number(form.price))) errors.price = 'Цена должна быть целым положительным числом';
+      } else {
+        if (form.pricePerSqm === '') errors.pricePerSqm = 'Укажите цену за кв.м';
+        else if (Number(form.pricePerSqm) <= 0 || !Number.isInteger(Number(form.pricePerSqm))) errors.pricePerSqm = 'Цена за кв.м должна быть целым положительным числом';
+        if (form.pricePerSqmMin !== '' && (Number(form.pricePerSqmMin) <= 0 || !Number.isInteger(Number(form.pricePerSqmMin)))) errors.pricePerSqmMin = 'Мин. цена за кв.м должна быть целым положительным числом';
+      }
+    } else {
+      if (!form.priceLabel.trim()) errors.priceLabel = 'Укажите текст (например, "Цена по запросу")';
     }
+
     if (!form.location.trim()) errors.location = 'Укажите локацию';
-    if (form.area === '' || Number(form.area) <= 0) errors.area = 'Укажите площадь';
-    if (form.leaseStartDate && form.leaseEndDate && form.leaseStartDate > form.leaseEndDate) {
-      errors.leaseStartDate = 'Дата начала не может быть позже даты окончания';
-    }
+    if (form.area !== '' && Number(form.area) <= 0) errors.area = 'Площадь помещения должна быть положительным числом';
+    if (form.landArea !== '' && Number(form.landArea) <= 0) errors.landArea = 'Площадь ЗУ должна быть положительным числом';
+    if (form.paybackYears !== '' && (Number(form.paybackYears) <= 0 || Number(form.paybackYears) > 100 || !Number.isInteger(Number(form.paybackYears)))) errors.paybackYears = 'Окупаемость должна быть целым числом от 1 до 100';
+    if (form.leaseEndYear !== '' && (Number(form.leaseEndYear) < 1900 || Number(form.leaseEndYear) > 2100 || !Number.isInteger(Number(form.leaseEndYear)))) errors.leaseEndYear = 'Год окончания договора должен быть от 1900 до 2100';
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
   const refreshForm = async (objectId: string): Promise<void> => {
     const { data } = await adminApi.get<ObjectItem>(`/api/admin/objects/${objectId}`);
+    const hasPriceLabel = data.priceLabel && data.priceLabel.trim() !== '';
+    const hasNumericPrice = data.dealType === 'rent'
+      ? (data.pricePerSqm !== null && data.pricePerSqm !== undefined)
+      : (data.price !== null && data.price !== undefined);
+
     setForm({
       title: data.title,
+      dealType: data.dealType || 'sale',
       type: data.type,
-      price: String(data.price),
-      yieldPercent: String(data.yieldPercent),
+      price: data.price ? String(data.price) : '',
+      priceLabel: data.priceLabel || '',
+      pricePerSqm: data.pricePerSqm ? String(data.pricePerSqm) : '',
+      pricePerSqmMin: data.pricePerSqmMin ? String(data.pricePerSqmMin) : '',
+      priceMode: hasPriceLabel ? 'onRequest' : (hasNumericPrice ? 'hasPrice' : 'hasPrice'),
       location: data.location,
       city: data.city || '',
-      area: String(data.area),
+      area: data.area ? String(data.area) : '',
+      landArea: data.landArea ? String(data.landArea) : '',
+      cadastreNumber: data.cadastreNumber || '',
+      paybackYears: data.paybackYears ? String(data.paybackYears) : '',
       monthlyRent: data.monthlyRent ? String(data.monthlyRent) : '',
       annualRevenue: data.annualRevenue ? String(data.annualRevenue) : '',
-      leaseStartDate: data.leaseStartDate ? data.leaseStartDate.slice(0, 10) : '',
-      leaseEndDate: data.leaseEndDate ? data.leaseEndDate.slice(0, 10) : '',
+      leaseEndYear: data.leaseEndYear ? String(data.leaseEndYear) : '',
       anchorTenantName: data.anchorTenantName || '',
       priceIndicator: data.priceIndicator || '',
       description: data.description || '',
@@ -204,18 +222,24 @@ export default function AdminObjectForm() {
       return;
     }
 
+    const isOnRequest = form.priceMode === 'onRequest';
     const payload = {
       title: form.title,
+      dealType: form.dealType,
       type: form.type,
-      price: Number(form.price),
-      yieldPercent: Number(form.yieldPercent),
+      price: isOnRequest || form.dealType === 'rent' ? null : (form.price ? Number(form.price) : null),
+      priceLabel: isOnRequest ? (form.priceLabel || 'Цена по запросу') : null,
+      pricePerSqm: isOnRequest || form.dealType === 'sale' ? null : (form.pricePerSqm ? Number(form.pricePerSqm) : null),
+      pricePerSqmMin: isOnRequest || form.dealType === 'sale' ? null : (form.pricePerSqmMin ? Number(form.pricePerSqmMin) : null),
       location: form.location,
       city: form.city || null,
-      area: Number(form.area),
+      area: form.area ? Number(form.area) : null,
+      landArea: form.landArea ? Number(form.landArea) : null,
+      cadastreNumber: form.cadastreNumber || null,
+      paybackYears: form.paybackYears ? Number(form.paybackYears) : null,
       monthlyRent: form.monthlyRent ? Number(form.monthlyRent) : null,
       annualRevenue: form.annualRevenue ? Number(form.annualRevenue) : null,
-      leaseStartDate: form.leaseStartDate ? new Date(form.leaseStartDate).toISOString() : null,
-      leaseEndDate: form.leaseEndDate ? new Date(form.leaseEndDate).toISOString() : null,
+      leaseEndYear: form.leaseEndYear ? Number(form.leaseEndYear) : null,
       anchorTenantName: form.anchorTenantName || null,
       priceIndicator: form.priceIndicator || null,
       description: form.description || null,
@@ -288,7 +312,7 @@ export default function AdminObjectForm() {
         )}
 
         <div className={styles.field}>
-          <label className={styles.label} htmlFor="title">Название</label>
+          <label className={styles.label} htmlFor="title">Название <span className={styles.required}>*</span></label>
           <input
             id="title"
             className={styles.input}
@@ -303,7 +327,20 @@ export default function AdminObjectForm() {
         </div>
 
         <div className={styles.field}>
-          <label className={styles.label} htmlFor="type">Тип</label>
+          <label className={styles.label} htmlFor="dealType">Вид сделки <span className={styles.required}>*</span></label>
+          <select
+            id="dealType"
+            className={styles.select}
+            value={form.dealType}
+            onChange={(e) => setForm({ ...form, dealType: e.target.value as 'sale' | 'rent' })}
+          >
+            <option value="sale">Продажа</option>
+            <option value="rent">Аренда</option>
+          </select>
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="type">Вид объекта <span className={styles.required}>*</span></label>
           <select
             id="type"
             className={styles.select}
@@ -312,57 +349,151 @@ export default function AdminObjectForm() {
             aria-invalid={!!fieldErrors.type}
             aria-describedby={fieldErrors.type ? 'field-error-type' : undefined}
           >
-            <option value="Офис">Офис</option>
-            <option value="Склад">Склад</option>
-            <option value="Торговое помещение">Торговое помещение</option>
-            <option value="Другое">Другое</option>
+            {OBJECT_TYPES.map((type) => (
+              <option key={type} value={type}>{type}</option>
+            ))}
           </select>
           {fieldErrors.type && <div id="field-error-type" className={styles.fieldError}>{fieldErrors.type}</div>}
         </div>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="price">Цена, ₽</label>
-          <input
-            id="price"
-            className={styles.input}
-            type="number"
-            max={2147483647}
-            placeholder="0"
-            value={form.price}
-            onChange={(e) => setForm({ ...form, price: e.target.value })}
-            required
-            aria-invalid={!!fieldErrors.price}
-            aria-describedby={fieldErrors.price ? 'field-error-price' : undefined}
-          />
-          {fieldErrors.price && <div id="field-error-price" className={styles.fieldError}>{fieldErrors.price}</div>}
-        </div>
+        {form.dealType === 'sale' ? (
+            <div className={styles.priceModeWrapper}>
+            <div className={styles.priceModeToggle}>
+              <label className={styles.radioLabel}>
+                <input
+                  type="radio"
+                  name="priceMode"
+                  value="hasPrice"
+                  checked={form.priceMode === 'hasPrice'}
+                  onChange={(e) => setForm({ ...form, priceMode: e.target.value as 'hasPrice' | 'onRequest' })}
+                />
+                <span>Цена известна</span>
+              </label>
+              <label className={styles.radioLabel}>
+                <input
+                  type="radio"
+                  name="priceMode"
+                  value="onRequest"
+                  checked={form.priceMode === 'onRequest'}
+                  onChange={(e) => setForm({ ...form, priceMode: e.target.value as 'hasPrice' | 'onRequest' })}
+                />
+                <span>Цена по запросу</span>
+              </label>
+            </div>
+
+            {form.priceMode === 'hasPrice' && (
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="price">Цена, ₽ <span className={styles.required}>*</span></label>
+                <input
+                  id="price"
+                  className={styles.input}
+                  type="number"
+                  max={2147483647}
+                  placeholder="Например, 10000000"
+                  value={form.price}
+                  onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  aria-invalid={!!fieldErrors.price}
+                  aria-describedby={fieldErrors.price ? 'field-error-price' : undefined}
+                />
+                {fieldErrors.price && <div id="field-error-price" className={styles.fieldError}>{fieldErrors.price}</div>}
+              </div>
+            )}
+
+            {form.priceMode === 'onRequest' && (
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="priceLabel">Текст для отображения <span className={styles.required}>*</span></label>
+                <input
+                  id="priceLabel"
+                  className={styles.input}
+                  type="text"
+                  placeholder="Цена по запросу"
+                  value={form.priceLabel}
+                  onChange={(e) => setForm({ ...form, priceLabel: e.target.value })}
+                />
+                <p className={styles.hint}>Будет показано вместо цены</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className={styles.priceModeWrapper}>
+            <div className={styles.priceModeToggle}>
+              <label className={styles.radioLabel}>
+                <input
+                  type="radio"
+                  name="priceMode"
+                  value="hasPrice"
+                  checked={form.priceMode === 'hasPrice'}
+                  onChange={(e) => setForm({ ...form, priceMode: e.target.value as 'hasPrice' | 'onRequest' })}
+                />
+                <span>Ставка за кв.м известна</span>
+              </label>
+              <label className={styles.radioLabel}>
+                <input
+                  type="radio"
+                  name="priceMode"
+                  value="onRequest"
+                  checked={form.priceMode === 'onRequest'}
+                  onChange={(e) => setForm({ ...form, priceMode: e.target.value as 'hasPrice' | 'onRequest' })}
+                />
+                <span>Цена по запросу</span>
+              </label>
+            </div>
+
+            {form.priceMode === 'hasPrice' && (
+              <>
+                <div className={styles.field}>
+                  <label className={styles.label} htmlFor="pricePerSqm">Цена за кв.м, ₽/м² <span className={styles.required}>*</span></label>
+                  <input
+                    id="pricePerSqm"
+                    className={styles.input}
+                    type="number"
+                    max={1000000}
+                    placeholder="Например, 3500"
+                    value={form.pricePerSqm}
+                    onChange={(e) => setForm({ ...form, pricePerSqm: e.target.value })}
+                    aria-invalid={!!fieldErrors.pricePerSqm}
+                    aria-describedby={fieldErrors.pricePerSqm ? 'field-error-pricePerSqm' : undefined}
+                  />
+                  {fieldErrors.pricePerSqm && <div id="field-error-pricePerSqm" className={styles.fieldError}>{fieldErrors.pricePerSqm}</div>}
+                </div>
+
+                <div className={styles.field}>
+                  <label className={styles.label} htmlFor="pricePerSqmMin">Мин. цена за кв.м (для диапазона), ₽/м²</label>
+                  <input
+                    id="pricePerSqmMin"
+                    className={styles.input}
+                    type="number"
+                    max={1000000}
+                    placeholder="Например, 1000 (будет 'от 1000 ₽/м²')"
+                    value={form.pricePerSqmMin}
+                    onChange={(e) => setForm({ ...form, pricePerSqmMin: e.target.value })}
+                    aria-invalid={!!fieldErrors.pricePerSqmMin}
+                    aria-describedby={fieldErrors.pricePerSqmMin ? 'field-error-pricePerSqmMin' : undefined}
+                  />
+                  {fieldErrors.pricePerSqmMin && <div id="field-error-pricePerSqmMin" className={styles.fieldError}>{fieldErrors.pricePerSqmMin}</div>}
+                </div>
+              </>
+            )}
+
+            {form.priceMode === 'onRequest' && (
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="priceLabel">Текст для отображения <span className={styles.required}>*</span></label>
+                <input
+                  id="priceLabel"
+                  className={styles.input}
+                  type="text"
+                  placeholder="Цена по запросу"
+                  value={form.priceLabel}
+                  onChange={(e) => setForm({ ...form, priceLabel: e.target.value })}
+                />
+                <p className={styles.hint}>Будет показано вместо цены</p>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className={styles.field}>
-          <label className={styles.label} htmlFor="yieldPercent">Доходность, %</label>
-          <input
-            id="yieldPercent"
-            className={styles.input}
-            type="number"
-            min="0"
-            max="100"
-            maxLength={3}
-            placeholder="0"
-            value={form.yieldPercent}
-            onChange={(e) => {
-              const val = e.target.value.replace(/[^\d]/g, '');
-              const numVal = val ? parseInt(val, 10) : NaN;
-              if (val === '' || (numVal >= 0 && numVal <= 100 && val.length <= 3)) {
-                setForm({ ...form, yieldPercent: val });
-              }
-            }}
-            aria-invalid={!!fieldErrors.yieldPercent}
-            aria-describedby={fieldErrors.yieldPercent ? 'field-error-yieldPercent' : undefined}
-          />
-          {fieldErrors.yieldPercent && <div id="field-error-yieldPercent" className={styles.fieldError}>{fieldErrors.yieldPercent}</div>}
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="location">Локация</label>
+          <label className={styles.label} htmlFor="location">Локация <span className={styles.required}>*</span></label>
           <input
             id="location"
             className={styles.input}
@@ -392,19 +523,66 @@ export default function AdminObjectForm() {
         </div>
 
         <div className={styles.field}>
-          <label className={styles.label} htmlFor="area">Площадь, м²</label>
+          <label className={styles.label} htmlFor="area">Площадь помещения, м²</label>
           <input
             id="area"
             className={styles.input}
             type="number"
+            step="0.1"
+            min="0"
             placeholder="0"
             value={form.area}
             onChange={(e) => setForm({ ...form, area: e.target.value })}
-            required
             aria-invalid={!!fieldErrors.area}
             aria-describedby={fieldErrors.area ? 'field-error-area' : undefined}
           />
           {fieldErrors.area && <div id="field-error-area" className={styles.fieldError}>{fieldErrors.area}</div>}
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="landArea">Площадь ЗУ, м²</label>
+          <input
+            id="landArea"
+            className={styles.input}
+            type="number"
+            step="0.1"
+            min="0"
+            placeholder="0"
+            value={form.landArea}
+            onChange={(e) => setForm({ ...form, landArea: e.target.value })}
+            aria-invalid={!!fieldErrors.landArea}
+            aria-describedby={fieldErrors.landArea ? 'field-error-landArea' : undefined}
+          />
+          {fieldErrors.landArea && <div id="field-error-landArea" className={styles.fieldError}>{fieldErrors.landArea}</div>}
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="cadastreNumber">Кадастровый номер</label>
+          <input
+            id="cadastreNumber"
+            className={styles.input}
+            type="text"
+            placeholder="Например, 77:01:0001001:1234"
+            value={form.cadastreNumber}
+            onChange={(e) => setForm({ ...form, cadastreNumber: e.target.value })}
+          />
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="paybackYears">Окупаемость, лет</label>
+          <input
+            id="paybackYears"
+            className={styles.input}
+            type="number"
+            min="1"
+            max="100"
+            placeholder="0"
+            value={form.paybackYears}
+            onChange={(e) => setForm({ ...form, paybackYears: e.target.value })}
+            aria-invalid={!!fieldErrors.paybackYears}
+            aria-describedby={fieldErrors.paybackYears ? 'field-error-paybackYears' : undefined}
+          />
+          {fieldErrors.paybackYears && <div id="field-error-paybackYears" className={styles.fieldError}>{fieldErrors.paybackYears}</div>}
         </div>
 
         <div className={styles.field}>
@@ -428,42 +606,6 @@ export default function AdminObjectForm() {
             placeholder="0"
             value={form.annualRevenue}
             onChange={(e) => setForm({ ...form, annualRevenue: e.target.value })}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="leaseStartDate">Начало договора аренды</label>
-          <input
-            id="leaseStartDate"
-            className={styles.input}
-            type="date"
-            value={form.leaseStartDate}
-            onChange={handleDateChange('leaseStartDate')}
-            aria-invalid={!!fieldErrors.leaseStartDate}
-            aria-describedby={fieldErrors.leaseStartDate ? 'field-error-leaseStartDate' : undefined}
-          />
-          {fieldErrors.leaseStartDate && <div id="field-error-leaseStartDate" className={styles.fieldError}>{fieldErrors.leaseStartDate}</div>}
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="leaseEndDate">Окончание договора аренды</label>
-          <input
-            id="leaseEndDate"
-            className={styles.input}
-            type="date"
-            value={form.leaseEndDate}
-            onChange={handleDateChange('leaseEndDate')}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="anchorTenantName">Якорный арендатор</label>
-          <input
-            id="anchorTenantName"
-            className={styles.input}
-            placeholder="Например, Пятёрочка"
-            value={form.anchorTenantName}
-            onChange={(e) => setForm({ ...form, anchorTenantName: e.target.value })}
           />
         </div>
 

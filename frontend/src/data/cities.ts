@@ -42,10 +42,13 @@ export const CITIES: string[] = [
 ];
 
 export const OBJECT_TYPES: string[] = [
+  'ГАБ',
+  'Торговый центр',
+  'Земельный участок',
   'Офис',
   'Склад',
-  'Торговое помещение',
-  'Другое',
+  'Гостиница',
+  'Помещение свободного назначения',
 ];
 
 export const ANCHOR_TENANT_EXAMPLES: string[] = [

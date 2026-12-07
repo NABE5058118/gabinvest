@@ -8,7 +8,7 @@ import CatalogFilters, { type Filters } from '@components/CatalogFilters';
 import ErrorState from '@components/ErrorState';
 import styles from '@styles/CatalogPage.module.css';
 
-type SortOption = 'createdAt' | 'price' | 'area' | 'yieldPercent' | 'leaseEndDate';
+type SortOption = 'createdAt' | 'price' | 'area' | 'landArea' | 'leaseEndYear';
 
 export default function CatalogPage() {
   const navigate = useNavigate();
@@ -20,14 +20,14 @@ export default function CatalogPage() {
     maxPrice: '',
     minArea: '',
     maxArea: '',
+    minLandArea: '',
+    maxLandArea: '',
     city: '',
     anchorTenant: '',
     sortBy: 'createdAt' as SortOption,
     sortOrder: 'desc' as 'asc' | 'desc',
-    minYield: '',
-    maxYield: '',
-    leaseEndBefore: '',
-    leaseEndAfter: '',
+    leaseEndYearBefore: '',
+    leaseEndYearAfter: '',
   });
   const { objects, loading, error, refetch } = useObjects(filters);
 
@@ -74,18 +74,21 @@ export default function CatalogPage() {
 
   const resetFilters = () => {
     const reset = {
-      types: [], minPrice: '', maxPrice: '', minArea: '', maxArea: '', city: '', anchorTenant: '',
-      sortBy: 'createdAt' as SortOption, sortOrder: 'desc' as 'asc' | 'desc', minYield: '', maxYield: '',
-      leaseEndBefore: '', leaseEndAfter: '',
+      types: [], minPrice: '', maxPrice: '', minArea: '', maxArea: '', minLandArea: '', maxLandArea: '', city: '', anchorTenant: '',
+      sortBy: 'createdAt' as SortOption, sortOrder: 'desc' as 'asc' | 'desc',
+      leaseEndYearBefore: '', leaseEndYearAfter: '',
     };
     setFilters(reset);
   };
 
   const typeLabels: Record<string, string> = {
+    'ГАБ': 'ГАБ',
+    'Торговый центр': 'Торговый центр',
+    'Земельный участок': 'Земельный участок',
     'Офис': 'Офис',
     'Склад': 'Склад',
-    'Торговое помещение': 'Торговое помещение',
-    'Другое': 'Другое',
+    'Гостиница': 'Гостиница',
+    'Помещение свободного назначения': 'Помещение свободного назначения',
   };
 
   const priceIndicatorLabels: Record<string, { label: string; icon: typeof TrendingUp }> = {
@@ -198,22 +201,36 @@ export default function CatalogPage() {
                   />
                 </button>
               </div>
-              <div className={styles.cardBody}>
-                <h3 className={styles.cardTitle}>{obj.title}</h3>
-                <p className={styles.cardLocation}>
-                  <MapPin size={12} strokeWidth={2} />
-                  {obj.location}
-                </p>
-                <div className={styles.cardFooter}>
-                  <span className={styles.price}>{obj.price.toLocaleString('ru-RU')} ₽</span>
-                  <span className={styles.yield}>Доходность: {obj.yieldPercent}%</span>
-                </div>
-                {obj.anchorTenantName && (
-                  <div className={styles.anchorTenant}>
-                    Якорный арендатор: {obj.anchorTenantName}
+                <div className={styles.cardBody}>
+                  <h3 className={styles.cardTitle}>{obj.title}</h3>
+                  <p className={styles.cardLocation}>
+                    <MapPin size={12} strokeWidth={2} />
+                    {obj.location}
+                  </p>
+                  <div className={styles.cardFooter}>
+                    {obj.priceLabel ? (
+                      <span className={styles.price}>{obj.priceLabel}</span>
+                    ) : obj.dealType === 'rent' ? (
+                      obj.pricePerSqmMin !== undefined && obj.pricePerSqmMin !== null && obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
+                        <span className={styles.price}>от {obj.pricePerSqmMin.toLocaleString('ru-RU')} ₽/м²</span>
+                      ) : obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
+                        <span className={styles.price}>{obj.pricePerSqm.toLocaleString('ru-RU')} ₽/м²</span>
+                      ) : (
+                        <span className={styles.price}>Цена по запросу</span>
+                      )
+                    ) : obj.price !== undefined && obj.price !== null ? (
+                      <span className={styles.price}>{obj.price.toLocaleString('ru-RU')} ₽</span>
+                    ) : (
+                      <span className={styles.price}>Цена по запросу</span>
+                    )}
+                    {obj.paybackYears && <span className={styles.yield}>Окупаемость: {obj.paybackYears} лет</span>}
                   </div>
-                )}
-              </div>
+                  {obj.anchorTenantName && (
+                    <div className={styles.anchorTenant}>
+                      Якорный арендатор: {obj.anchorTenantName}
+                    </div>
+                  )}
+                </div>
             </div>
           ))
         )}

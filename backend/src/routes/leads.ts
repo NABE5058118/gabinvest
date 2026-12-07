@@ -145,7 +145,7 @@ router.post('/', optionalAuth, async (req: Request, res: Response) => {
 
     const obj = await prisma.object.findFirst({
       where: { id: objectId, moderation: { is: { status: 'approved' } } },
-      select: { id: true, title: true, location: true, price: true },
+      select: { id: true, title: true, location: true, price: true, priceLabel: true },
     });
     if (!obj) return res.status(404).json({ error: 'Object not found' });
 
@@ -182,12 +182,14 @@ router.post('/', optionalAuth, async (req: Request, res: Response) => {
 
     logger.info('Lead created', { leadId: lead.id, objectId, userId });
 
-const message = `
+    const priceDisplay = obj.priceLabel ? obj.priceLabel : (obj.price !== null && obj.price !== undefined ? `${obj.price.toLocaleString('ru-RU')} ₽` : 'Цена по запросу');
+
+    const message = `
 <b>Новая заявка!</b>
 
 <b>Объект:</b> ${escapeHtml(obj.title)}
 <b>Локация:</b> ${escapeHtml(obj.location)}
-<b>Цена:</b> ${obj.price.toLocaleString('ru-RU')} ₽
+<b>Цена:</b> ${priceDisplay}
 
 <b>Клиент:</b> ${escapeHtml(name)}
 <b>Телефон:</b> ${escapeHtml(phone)}

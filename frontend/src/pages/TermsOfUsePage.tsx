@@ -8,7 +8,7 @@ export default function TermsOfUsePage() {
   return (
     <div className={styles.page}>
       <div style={{ maxWidth: 900, margin: '0 auto', padding: 24 }}>
-        <Header onBack={() => navigate(-1)} title="Пользовательское соглашение" />
+        <Header onBack={() => navigate('/')} title="Пользовательское соглашение" />
 
         <div>
           <h2>ПОЛЬЗОВАТЕЛЬСКОЕ СОГЛАШЕНИЕ</h2>

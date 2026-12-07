@@ -66,7 +66,7 @@ async function maybeNotifyObjectImage(objectId: string): Promise<void> {
     await notifyBotOfObject(obj.id, {
       title: obj.title,
       location: obj.location,
-      price: obj.price,
+      price: obj.price ?? 0,
       priceIndicator: obj.priceIndicator,
       image: firstImage.url,
     });
@@ -77,11 +77,14 @@ async function maybeNotifyObjectImage(objectId: string): Promise<void> {
 
 declare global { namespace Express { interface Request { adminActor?: string } } }
 
-const objectTypeEnum = ['Офис', 'Склад', 'Торговое помещение', 'Другое'] as const;
+const objectTypeEnum = ['ГАБ', 'Торговый центр', 'Земельный участок', 'Офис', 'Склад', 'Гостиница', 'Помещение свободного назначения'] as const;
 type ObjectType = typeof objectTypeEnum[number];
 
 const priceIndicatorEnum = ['below_market', 'market', 'above_market'] as const;
 type PriceIndicator = typeof priceIndicatorEnum[number];
+
+const dealTypeEnum = ['sale', 'rent'] as const;
+type DealType = typeof dealTypeEnum[number];
 
 const placementTypeEnum = ['standard', 'paid', 'exclusive'] as const;
 type PlacementType = typeof placementTypeEnum[number];
@@ -108,47 +111,30 @@ const updateCaseSchema = caseBaseSchema.partial();
 
 const objectBaseSchema = z.object({
   title: z.string().min(1).max(200),
+  dealType: z.enum(dealTypeEnum).default('sale'),
   type: z.enum(objectTypeEnum),
-  price: z.coerce.number().int().positive().max(2_147_483_647, 'Цена слишком большая'),
-  yieldPercent: z.coerce.number().min(0).max(100),
+  price: z.coerce.number().int().positive().max(2_147_483_647, 'Цена слишком большая').nullable().optional(),
+  priceLabel: z.string().max(50).nullable().optional(),
+  pricePerSqm: z.coerce.number().int().positive().max(1_000_000, 'Цена за кв.м слишком большая').nullable().optional(),
+  pricePerSqmMin: z.coerce.number().int().positive().max(1_000_000, 'Мин. цена за кв.м слишком большая').nullable().optional(),
   location: z.string().min(1).max(300),
   city: z.string().max(100).nullable().optional(),
-  area: z.coerce.number().int().positive().max(1_000_000, 'Площадь слишком большая'),
+  area: z.coerce.number().finite().positive().max(1_000_000, 'Площадь слишком большая').nullable().optional(),
+  landArea: z.coerce.number().finite().positive().max(1_000_000, 'Площадь ЗУ слишком большая').nullable().optional(),
+  cadastreNumber: z.string().max(100).nullable().optional(),
+  paybackYears: z.coerce.number().int().positive().max(100).nullable().optional(),
   monthlyRent: z.coerce.number().int().positive().nullable().optional(),
   annualRevenue: z.coerce.number().int().positive().nullable().optional(),
-  leaseStartDate: z.preprocess(
-    (val: unknown) => {
-      if (val === null || val === undefined || val === '') return null;
-      const date = new Date(val as string | number | Date);
-      return Number.isNaN(date.getTime()) ? null : date;
-    },
-    z.date().nullable().optional(),
-  ),
-  leaseEndDate: z.preprocess(
-    (val: unknown) => {
-      if (val === null || val === undefined || val === '') return null;
-      const date = new Date(val as string | number | Date);
-      return Number.isNaN(date.getTime()) ? null : date;
-    },
-    z.date().nullable().optional(),
-  ),
+  leaseEndYear: z.coerce.number().int().min(1900).max(2100).nullable().optional(),
   anchorTenantName: z.string().max(200).nullable().optional(),
   priceIndicator: z.enum(priceIndicatorEnum).nullable().optional(),
   description: z.string().max(5000).nullable().optional(),
   image: z.string().nullable().optional(),
 });
 
-const createObjectSchema = objectBaseSchema.refine(
-  (data) =>
-    !data.leaseStartDate || !data.leaseEndDate || data.leaseStartDate <= data.leaseEndDate,
-  { path: ['leaseStartDate'], message: 'Дата начала аренды не может быть позже даты окончания' },
-);
+const createObjectSchema = objectBaseSchema;
 
-const updateObjectSchema = objectBaseSchema.partial().refine(
-  (data) =>
-    !data.leaseStartDate || !data.leaseEndDate || data.leaseStartDate <= data.leaseEndDate,
-  { path: ['leaseStartDate'], message: 'Дата начала аренды не может быть позже даты окончания' },
-);
+const updateObjectSchema = objectBaseSchema.partial();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.join(__dirname, '..', '..', 'uploads');
@@ -316,16 +302,21 @@ router.post('/objects', requireAdmin, async (req: Request, res: Response) => {
     const obj = await prisma.object.create({
       data: {
         title: data.title,
+        dealType: data.dealType || 'sale',
         type: data.type,
-        price,
-        yieldPercent: data.yieldPercent,
+        price: data.price ?? null,
+        priceLabel: data.priceLabel || null,
+        pricePerSqm: data.pricePerSqm ?? null,
+        pricePerSqmMin: data.pricePerSqmMin ?? null,
         location: data.location,
         city: data.city || null,
-        area,
-        monthlyRent: data.monthlyRent || null,
-        annualRevenue: data.annualRevenue || null,
-        leaseStartDate: data.leaseStartDate || null,
-        leaseEndDate: data.leaseEndDate || null,
+        area: data.area ?? null,
+        landArea: data.landArea ?? null,
+        cadastreNumber: data.cadastreNumber || null,
+        paybackYears: data.paybackYears ?? null,
+        monthlyRent: data.monthlyRent ?? null,
+        annualRevenue: data.annualRevenue ?? null,
+        leaseEndYear: data.leaseEndYear ?? null,
         anchorTenantName: data.anchorTenantName || null,
         priceIndicator: data.priceIndicator || null,
         description: data.description || null,
@@ -352,16 +343,21 @@ router.put('/objects/:id', requireAdmin, async (req: Request, res: Response) => 
     const data = parsed.data;
     const updateData: Record<string, unknown> = {};
     if (data.title !== undefined) updateData.title = data.title;
+    if (data.dealType !== undefined) updateData.dealType = data.dealType;
     if (data.type !== undefined) updateData.type = data.type;
     if (data.price !== undefined) updateData.price = data.price;
-    if (data.yieldPercent !== undefined) updateData.yieldPercent = data.yieldPercent;
+    if (data.priceLabel !== undefined) updateData.priceLabel = data.priceLabel;
+    if (data.pricePerSqm !== undefined) updateData.pricePerSqm = data.pricePerSqm;
+    if (data.pricePerSqmMin !== undefined) updateData.pricePerSqmMin = data.pricePerSqmMin;
     if (data.location !== undefined) updateData.location = data.location;
     if (data.city !== undefined) updateData.city = data.city;
     if (data.area !== undefined) updateData.area = data.area;
+    if (data.landArea !== undefined) updateData.landArea = data.landArea;
+    if (data.cadastreNumber !== undefined) updateData.cadastreNumber = data.cadastreNumber;
+    if (data.paybackYears !== undefined) updateData.paybackYears = data.paybackYears;
     if (data.monthlyRent !== undefined) updateData.monthlyRent = data.monthlyRent;
     if (data.annualRevenue !== undefined) updateData.annualRevenue = data.annualRevenue;
-    if (data.leaseStartDate !== undefined) updateData.leaseStartDate = data.leaseStartDate;
-    if (data.leaseEndDate !== undefined) updateData.leaseEndDate = data.leaseEndDate;
+    if (data.leaseEndYear !== undefined) updateData.leaseEndYear = data.leaseEndYear;
     if (data.anchorTenantName !== undefined) updateData.anchorTenantName = data.anchorTenantName;
     if (data.priceIndicator !== undefined) updateData.priceIndicator = data.priceIndicator;
     if (data.description !== undefined) updateData.description = data.description;

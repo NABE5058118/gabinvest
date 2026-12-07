@@ -73,7 +73,7 @@ export default function TelegramAuthPage() {
 
   return (
     <div className={styles.page}>
-      <Header onBack={() => navigate(-1)} title="Телефон" />
+      <Header onBack={() => navigate('/')} title="Телефон" />
 
       <form className={styles.form} onSubmit={handleSubmit}>
         {error && <div className={styles.error} role="status" aria-live="polite">{error}</div>}

@@ -78,14 +78,16 @@ describe('ObjectPage', () => {
       title: 'Test Object',
       location: 'Moscow',
       price: 1000000,
-      yieldPercent: 8,
+      priceLabel: null,
+      dealType: 'sale',
       area: 100,
-      type: 'retail',
+      landArea: 200,
+      type: 'Офис',
       images: [],
       image: null,
       monthlyRent: 50000,
       annualRevenue: 600000,
-      leaseEndDate: '2025-12-31',
+      leaseEndYear: 2025,
       anchorTenantName: 'Tenant',
       tenants: [],
       leases: [],
@@ -117,7 +119,7 @@ describe('ObjectPage', () => {
 
     expect(screen.getByText('Moscow')).toBeInTheDocument();
     expect(screen.getByText('1 000 000 ₽')).toBeInTheDocument();
-    expect(screen.getByText('Доходность: 8%')).toBeInTheDocument();
+    expect(screen.getByText('Офис')).toBeInTheDocument();
     expect(screen.getByText('Test description')).toBeInTheDocument();
   });
 });

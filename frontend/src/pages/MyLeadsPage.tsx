@@ -101,7 +101,7 @@ export default function MyLeadsPage() {
 
   return (
     <div className={styles.page}>
-      <Header onBack={() => navigate(-1)} title="Мои заявки">
+      <Header onBack={() => navigate('/profile')} title="Мои заявки">
         <select
           className={styles.sortSelect}
           value={sort}

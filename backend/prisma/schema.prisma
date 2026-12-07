@@ -26,6 +26,11 @@ enum PriceIndicator {
   above_market
 }
 
+enum DealType {
+  sale
+  rent
+}
+
 enum DealStage {
   offer
   counter_offer
@@ -93,33 +98,35 @@ enum VerificationMethod {
 }
 
 model Object {
-  id              String    @id @default(cuid())
+  id              String      @id @default(cuid())
   title           String
+  dealType        DealType    @default(sale)
   type            String
-  price           Int
-  yieldPercent    Float
+  price           Int?
+  priceLabel      String?
+  pricePerSqm     Int?
+  pricePerSqmMin  Int?
   location        String
   city            String?
-  area            Int
+  area            Float?
+  landArea        Float?
+  cadastreNumber  String?
+  paybackYears    Int?
   image           String?
   description     String?
   monthlyRent     Int?
   annualRevenue   Int?
-  leaseStartDate    DateTime?
-  leaseEndDate      DateTime?
+  leaseEndYear    Int?
   anchorTenantName String?
   priceIndicator  PriceIndicator?
   @@index([city])
   @@index([type])
   @@index([price])
   @@index([area])
-  @@index([yieldPercent])
-  @@index([leaseStartDate])
-  @@index([leaseEndDate])
+  @@index([leaseEndYear])
   @@index([createdAt])
   @@index([city, type, price])
   @@index([city, price])
-  @@index([type, yieldPercent])
   images          ObjectImage[]
   offerFileUrl    String?
   offerFileName   String?

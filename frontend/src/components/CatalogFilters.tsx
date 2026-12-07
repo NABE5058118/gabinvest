@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { CITIES, OBJECT_TYPES } from '../data/cities';
 
-type SortOption = 'createdAt' | 'price' | 'area' | 'yieldPercent' | 'leaseEndDate';
+type SortOption = 'createdAt' | 'price' | 'area' | 'landArea' | 'leaseEndYear';
 
 export type Filters = {
   types: string[];
@@ -9,14 +9,14 @@ export type Filters = {
   maxPrice: string;
   minArea: string;
   maxArea: string;
+  minLandArea: string;
+  maxLandArea: string;
   city: string;
   anchorTenant: string;
   sortBy: SortOption;
   sortOrder: 'asc' | 'desc';
-  minYield: string;
-  maxYield: string;
-  leaseEndBefore: string;
-  leaseEndAfter: string;
+  leaseEndYearBefore: string;
+  leaseEndYearAfter: string;
 };
 
 type CatalogFiltersProps = {
@@ -61,7 +61,7 @@ export default function CatalogFilters({
 
         <div className={styles.filterBody}>
           <div className={styles.filterSection}>
-            <h3 className={styles.filterSectionTitle}>Тип объекта</h3>
+            <h3 className={styles.filterSectionTitle}>Вид объекта</h3>
             {filters.types.length > 0 && (
               <div className={styles.activeChips}>
                 {filters.types.map((t) => (
@@ -110,38 +110,13 @@ export default function CatalogFilters({
           </div>
 
           <div className={styles.filterSection}>
-            <h3 className={styles.filterSectionTitle}>Доходность, %</h3>
+            <h3 className={styles.filterSectionTitle}>Площадь помещения, м²</h3>
             <div className={styles.filterRow}>
               <input
                 className={styles.filterInput}
                 placeholder="От"
                 type="number"
                 step="0.1"
-                value={filters.minYield}
-                onChange={(e) =>
-                  setFilters({ ...filters, minYield: e.target.value })
-                }
-              />
-              <input
-                className={styles.filterInput}
-                placeholder="До"
-                type="number"
-                step="0.1"
-                value={filters.maxYield}
-                onChange={(e) =>
-                  setFilters({ ...filters, maxYield: e.target.value })
-                }
-              />
-            </div>
-          </div>
-
-          <div className={styles.filterSection}>
-            <h3 className={styles.filterSectionTitle}>Площадь, м²</h3>
-            <div className={styles.filterRow}>
-              <input
-                className={styles.filterInput}
-                placeholder="От"
-                type="number"
                 value={filters.minArea}
                 onChange={(e) =>
                   setFilters({ ...filters, minArea: e.target.value })
@@ -151,6 +126,7 @@ export default function CatalogFilters({
                 className={styles.filterInput}
                 placeholder="До"
                 type="number"
+                step="0.1"
                 value={filters.maxArea}
                 onChange={(e) =>
                   setFilters({ ...filters, maxArea: e.target.value })
@@ -160,24 +136,54 @@ export default function CatalogFilters({
           </div>
 
           <div className={styles.filterSection}>
-            <h3 className={styles.filterSectionTitle}>Сроки договора</h3>
+            <h3 className={styles.filterSectionTitle}>Площадь ЗУ, м²</h3>
             <div className={styles.filterRow}>
               <input
                 className={styles.filterInput}
-                placeholder="От даты"
-                type="date"
-                value={filters.leaseEndAfter}
+                placeholder="От"
+                type="number"
+                step="0.1"
+                value={filters.minLandArea}
                 onChange={(e) =>
-                  setFilters({ ...filters, leaseEndAfter: e.target.value })
+                  setFilters({ ...filters, minLandArea: e.target.value })
                 }
               />
               <input
                 className={styles.filterInput}
-                placeholder="До даты"
-                type="date"
-                value={filters.leaseEndBefore}
+                placeholder="До"
+                type="number"
+                step="0.1"
+                value={filters.maxLandArea}
                 onChange={(e) =>
-                  setFilters({ ...filters, leaseEndBefore: e.target.value })
+                  setFilters({ ...filters, maxLandArea: e.target.value })
+                }
+              />
+            </div>
+          </div>
+
+          <div className={styles.filterSection}>
+            <h3 className={styles.filterSectionTitle}>Окончание договора (год)</h3>
+            <div className={styles.filterRow}>
+              <input
+                className={styles.filterInput}
+                placeholder="От года"
+                type="number"
+                min="1900"
+                max="2100"
+                value={filters.leaseEndYearAfter}
+                onChange={(e) =>
+                  setFilters({ ...filters, leaseEndYearAfter: e.target.value })
+                }
+              />
+              <input
+                className={styles.filterInput}
+                placeholder="До года"
+                type="number"
+                min="1900"
+                max="2100"
+                value={filters.leaseEndYearBefore}
+                onChange={(e) =>
+                  setFilters({ ...filters, leaseEndYearBefore: e.target.value })
                 }
               />
             </div>

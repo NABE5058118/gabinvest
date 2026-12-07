@@ -48,7 +48,7 @@ export default function LoginPage() {
 
   return (
     <div className={styles.page}>
-      <Header onBack={() => navigate(-1)} title="Вход" />
+      <Header onBack={() => navigate('/')} title="Вход" />
 
       <div className={styles.form}>
         {toast && (

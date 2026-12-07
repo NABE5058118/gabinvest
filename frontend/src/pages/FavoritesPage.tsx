@@ -8,10 +8,13 @@ import Header from '@components/Header';
 import styles from '@styles/FavoritesPage.module.css';
 
 const typeLabels: Record<string, string> = {
+  'ГАБ': 'ГАБ',
+  'Торговый центр': 'Торговый центр',
+  'Земельный участок': 'Земельный участок',
   'Офис': 'Офис',
   'Склад': 'Склад',
-  'Торговое помещение': 'Торговое помещение',
-  'Другое': 'Другое',
+  'Гостиница': 'Гостиница',
+  'Помещение свободного назначения': 'Помещение свободного назначения',
 };
 
 const priceIndicatorLabels: Record<string, { label: string }> = {
@@ -137,8 +140,22 @@ export default function FavoritesPage() {
                     {obj.location}
                   </p>
                   <div className={styles.cardFooter}>
-                    <span className={styles.price}>{obj.price.toLocaleString('ru-RU')} ₽</span>
-                    <span className={styles.yield}>Доходность: {obj.yieldPercent}%</span>
+                    {obj.priceLabel ? (
+                      <span className={styles.price}>{obj.priceLabel}</span>
+                    ) : obj.dealType === 'rent' ? (
+                      obj.pricePerSqmMin !== undefined && obj.pricePerSqmMin !== null && obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
+                        <span className={styles.price}>от {obj.pricePerSqmMin.toLocaleString('ru-RU')} ₽/м²</span>
+                      ) : obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
+                        <span className={styles.price}>{obj.pricePerSqm.toLocaleString('ru-RU')} ₽/м²</span>
+                      ) : (
+                        <span className={styles.price}>Цена по запросу</span>
+                      )
+                    ) : obj.price !== undefined && obj.price !== null ? (
+                      <span className={styles.price}>{obj.price.toLocaleString('ru-RU')} ₽</span>
+                    ) : (
+                      <span className={styles.price}>Цена по запросу</span>
+                    )}
+                    {obj.paybackYears && <span className={styles.yield}>Окупаемость: {obj.paybackYears} лет</span>}
                   </div>
                   {obj.anchorTenantName && (
                     <div className={styles.anchorTenant}>
