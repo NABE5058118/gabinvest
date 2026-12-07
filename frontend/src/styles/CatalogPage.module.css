@@ -6,7 +6,7 @@
 }
 
 .title {
-  height: 50px;
+  height: 60px;
   width: auto;
   object-fit: contain;
 }
@@ -534,11 +534,6 @@
 .page {
   width: 100%;
   padding: 80px clamp(14px, 2.5vw, 36px) calc(92px + env(safe-area-inset-bottom, 0px));
-}
-
-.title {
-  height: clamp(36px, 4vw, 50px);
-  max-width: min(100%, 260px);
 }
 
 .refreshBtn,
