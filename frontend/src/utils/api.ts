@@ -12,6 +12,9 @@ export const api = axios.create({
 type RetryConfig = InternalAxiosRequestConfig & { _authRetry?: boolean };
 
 let refreshPromise: Promise<void> | null = null;
+let refreshFailed = false;
+let refreshFailedAt = 0;
+const REFRESH_COOLDOWN_MS = 60 * 1000;
 
 function isAuthEndpoint(url?: string): boolean {
   if (!url) return false;
@@ -25,7 +28,14 @@ function isAuthEndpoint(url?: string): boolean {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Successful auth responses reset the broken-refresh state so a new
+    // session can start retrying after the cooldown.
+    if (response.config && isAuthEndpoint(response.config.url)) {
+      refreshFailed = false;
+    }
+    return response;
+  },
   async (error) => {
     const config = error.config as RetryConfig | undefined;
     const status = error.response?.status;
@@ -33,6 +43,12 @@ api.interceptors.response.use(
     // Only 401 means that the access token may have expired. A 403 is an
     // authorization/permission error and must not trigger token rotation.
     if (!config || status !== 401 || config._authRetry || isAuthEndpoint(config.url)) {
+      return Promise.reject(error);
+    }
+
+    // If refresh recently failed with 401, there is no valid session.
+    // Do not retry — break the me → refresh → 401 → me infinite loop.
+    if (refreshFailed && Date.now() - refreshFailedAt < REFRESH_COOLDOWN_MS) {
       return Promise.reject(error);
     }
 
@@ -53,6 +69,11 @@ api.interceptors.response.use(
       await refreshPromise;
       return api(config);
     } catch (refreshError) {
+      const refreshStatus = (refreshError as { response?: { status?: number } })?.response?.status;
+      if (refreshStatus === 401) {
+        refreshFailed = true;
+        refreshFailedAt = Date.now();
+      }
       // Do not hard-redirect from an interceptor. The auth context / route
       // decides what to show, and unauthenticated pages remain usable.
       return Promise.reject(refreshError);

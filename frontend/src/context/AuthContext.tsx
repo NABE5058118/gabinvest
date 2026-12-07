@@ -137,7 +137,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     const handleVisibility = () => {
-      if (!document.hidden && !loading) void refreshUser();
+      // If we already know there is no session, do not hammer /me → /refresh.
+      if (user !== null && !document.hidden && !loading) void refreshUser();
     };
 
     window.addEventListener('storage', handleStorage);

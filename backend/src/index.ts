@@ -192,11 +192,17 @@ const registerLimiter = limiter(60 * 60 * 1000, 10, 'register');
 const telegramLimiter = limiter(60 * 1000, 20, 'telegram');
 const linkCodeLimiter = limiter(60 * 1000, 5, 'link-code');
 const leadsLimiter = limiter(60 * 1000, 10, 'leads');
+const meLimiter = limiter(60 * 1000, 30, 'auth-me');
+const refreshLimiter = limiter(60 * 1000, 30, 'auth-refresh');
+const attributionLimiter = limiter(60 * 1000, 30, 'attribution');
 
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', registerLimiter);
 app.use('/api/auth/telegram', telegramLimiter);
+app.use('/api/auth/me', meLimiter);
+app.use('/api/auth/refresh', refreshLimiter);
 app.use('/api/auth/link-code/generate', linkCodeLimiter);
+app.use('/api/attribution/first-touch', attributionLimiter);
 app.use('/api/admin/auth/login', authLimiter);
 app.use('/api/leads', (req, res, next) => {
   if (req.method === 'POST') return leadsLimiter(req, res, next);
