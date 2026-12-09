@@ -99,7 +99,7 @@ export default function OfferPage() {
         {object.offerFileUrl ? (
           <button className={styles.primaryBtn} onClick={handleDownload}>
             <Download size={18} strokeWidth={2} style={{ marginRight: 8 }} />
-            Скачать КП ({normalizeOfferFileName(object.offerFileName || '') || 'PDF/PPTX'})
+            Скачать презентацию ({normalizeOfferFileName(object.offerFileName || '') || 'PDF/PPTX'})
           </button>
         ) : (
       <div className={styles.emptyState} role="status">Презентация ещё не загружена</div>
