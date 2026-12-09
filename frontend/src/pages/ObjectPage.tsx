@@ -415,7 +415,7 @@ const ObjectPage = () => {
       <div className={styles.actions}>
         <div className={styles.actionRow}>
           <button className={styles.primaryBtn} onClick={() => navigate(`/objects/${id}/offer`)}>
-            Коммерческое предложение
+            Запросить презентацию
           </button>
           <button className={styles.secondaryBtn} onClick={() => navigate(`/objects/${id}/lead`)}>
             Оставить заявку

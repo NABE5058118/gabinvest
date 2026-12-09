@@ -88,7 +88,7 @@ export default function AdminObjectForm() {
           const hasNumericPrice = data.dealType === 'rent'
             ? (data.pricePerSqm !== null && data.pricePerSqm !== undefined)
             : (data.price !== null && data.price !== undefined);
-          
+
           setForm({
             title: data.title,
             dealType: data.dealType || 'sale',
@@ -164,7 +164,7 @@ export default function AdminObjectForm() {
     if (!form.location.trim()) errors.location = 'Укажите локацию';
     if (form.area !== '' && Number(form.area) <= 0) errors.area = 'Площадь помещения должна быть положительным числом';
     if (form.landArea !== '' && Number(form.landArea) <= 0) errors.landArea = 'Площадь ЗУ должна быть положительным числом';
-    if (form.paybackYears !== '' && (Number(form.paybackYears) <= 0 || Number(form.paybackYears) > 100 || !Number.isInteger(Number(form.paybackYears)))) errors.paybackYears = 'Окупаемость должна быть целым числом от 1 до 100';
+    if (form.paybackYears !== '' && (Number(form.paybackYears) <= 0 || Number(form.paybackYears) > 100)) errors.paybackYears = 'Окупаемость должна быть числом от 1 до 100';
     if (form.leaseEndYear !== '' && (Number(form.leaseEndYear) < 1900 || Number(form.leaseEndYear) > 2100 || !Number.isInteger(Number(form.leaseEndYear)))) errors.leaseEndYear = 'Год окончания договора должен быть от 1900 до 2100';
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -574,7 +574,8 @@ export default function AdminObjectForm() {
             id="paybackYears"
             className={styles.input}
             type="number"
-            min="1"
+            step="0.1"
+            min="0"
             max="100"
             placeholder="0"
             value={form.paybackYears}

@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Object" ALTER COLUMN "paybackYears" TYPE DOUBLE PRECISION;

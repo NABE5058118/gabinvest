@@ -111,7 +111,7 @@ model Object {
   area            Float?
   landArea        Float?
   cadastreNumber  String?
-  paybackYears    Int?
+  paybackYears    Float?
   image           String?
   description     String?
   monthlyRent     Int?

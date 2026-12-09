@@ -122,7 +122,7 @@ const objectBaseSchema = z.object({
   area: z.coerce.number().finite().positive().max(1_000_000, 'Площадь слишком большая').nullable().optional(),
   landArea: z.coerce.number().finite().positive().max(1_000_000, 'Площадь ЗУ слишком большая').nullable().optional(),
   cadastreNumber: z.string().max(100).nullable().optional(),
-  paybackYears: z.coerce.number().int().positive().max(100).nullable().optional(),
+  paybackYears: z.coerce.number().positive().max(100).nullable().optional(),
   monthlyRent: z.coerce.number().int().positive().nullable().optional(),
   annualRevenue: z.coerce.number().int().positive().nullable().optional(),
   leaseEndYear: z.coerce.number().int().min(1900).max(2100).nullable().optional(),

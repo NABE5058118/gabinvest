@@ -67,7 +67,7 @@ export default function OfferPage() {
   if (error || !object) {
     return (
       <div className={styles.page}>
-        <Header onBack={() => navigate(`/objects/${id}`)} title="Коммерческое предложение" />
+        <Header onBack={() => navigate(`/objects/${id}`)} title="Запросить презентацию" />
         <ErrorState title="Не удалось загрузить предложение" description={error || undefined} onRetry={fetchObject} />
       </div>
     );
@@ -85,7 +85,7 @@ export default function OfferPage() {
 
   return (
     <div className={styles.page}>
-      <Header onBack={() => navigate(`/objects/${id}`)} title="Коммерческое предложение" />
+      <Header onBack={() => navigate(`/objects/${id}`)} title="Запросить презентацию" />
 
       <div className={styles.content}>
         <div className={styles.objectHeader}>
@@ -102,7 +102,7 @@ export default function OfferPage() {
             Скачать КП ({normalizeOfferFileName(object.offerFileName || '') || 'PDF/PPTX'})
           </button>
         ) : (
-      <div className={styles.emptyState} role="status">Коммерческое предложение ещё не загружено</div>
+      <div className={styles.emptyState} role="status">Презентация ещё не загружена</div>
         )}
 
         {!object.offerFileUrl && Object.keys(offer).length > 0 && (

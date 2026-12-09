@@ -135,7 +135,7 @@ export default function AdminObjectsPage() {
               />
             </div>
             <div className={styles.itemMeta}>
-              {item.type} • {item.location} • {item.price.toLocaleString('ru-RU')} ₽
+              {item.type} • {item.location} • {item.price !== undefined && item.price !== null ? `${item.price.toLocaleString('ru-RU')} ₽` : 'Цена по запросу'}
             </div>
             {item.city && <div className={styles.itemMeta}>{item.city}</div>}
             <div className={styles.itemMeta}>
