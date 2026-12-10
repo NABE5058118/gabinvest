@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, Image } from 'lucide-react';
 import { adminApi, getErrorMessage } from '@utils/adminApi';
@@ -7,7 +7,10 @@ import Header from '@components/Header';
 import ConfirmModal from '@components/ConfirmModal';
 import StatusBadge from '@components/StatusBadge';
 import StatusFilter from '@components/StatusFilter';
+import Pagination from '@components/Pagination';
 import styles from '@styles/AdminCases.module.css';
+
+const PAGE_SIZE = 5;
 
 type CaseItem = {
   id: string;
@@ -31,31 +34,47 @@ export default function AdminCasesPage() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const navigate = useNavigate();
 
-  const fetchItems = async () => {
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const fetchItems = useCallback(async (targetPage: number) => {
     try {
       setLoading(true);
-      const all: CaseItem[] = [];
-      for (let page = 1; page <= 10000; page += 1) {
-        const { data } = await adminApi.get('/api/admin/cases', {
-          params: { page, limit: 50, ...(statusFilter ? { status: statusFilter } : {}) },
-        });
-        all.push(...data.cases);
-        if (data.cases.length < 50) break;
+      setError(null);
+      const { data } = await adminApi.get('/api/admin/cases', {
+        params: {
+          page: targetPage,
+          limit: PAGE_SIZE,
+          ...(statusFilter ? { status: statusFilter } : {}),
+        },
+      });
+      const nextTotal = Number(data.total) || 0;
+      setItems(data.cases);
+      setTotal(nextTotal);
+      if (data.cases.length === 0 && targetPage > 1 && nextTotal > 0) {
+        setPage(targetPage - 1);
+        return;
       }
-      setItems(all);
+      setPage(targetPage);
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Ошибка загрузки'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchItems();
-  }, [statusFilter]);
+    void fetchItems(page);
+  }, [fetchItems, page]);
+
+  const handleStatusFilterChange = (value: string) => {
+    setStatusFilter(value);
+    setPage(1);
+  };
 
   const requestDelete = (id: string) => {
     setDeleteTarget(id);
@@ -69,8 +88,13 @@ export default function AdminCasesPage() {
     try {
       await adminApi.delete(`/api/admin/cases/${id}`);
       setItems((prev) => prev.filter((i) => i.id !== id));
-      setToast({ type: 'success', message: 'Кейс удалён' });
       window.dispatchEvent(new Event('cases:refresh'));
+      setToast({ type: 'success', message: 'Кейс удалён' });
+      if (items.length <= 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        await fetchItems(page);
+      }
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Ошибка удаления'));
       setToast({ type: 'error', message: 'Ошибка удаления' });
@@ -82,9 +106,14 @@ export default function AdminCasesPage() {
   const handleStatusChange = async (id: string, status: string) => {
     try {
       await adminApi.patch(`/api/admin/cases/${id}/status`, { status });
-      setItems((prev) => prev.map((i) => i.id === id ? { ...i, status } : i));
       window.dispatchEvent(new Event('cases:refresh'));
       setToast({ type: 'success', message: 'Статус обновлён' });
+      const leavesCurrentFilter = Boolean(statusFilter) && status !== statusFilter;
+      if (leavesCurrentFilter && items.length <= 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        await fetchItems(page);
+      }
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Не удалось обновить статус'));
     }
@@ -104,12 +133,12 @@ export default function AdminCasesPage() {
           <StatusFilter
             variant="moderation"
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={handleStatusFilterChange}
           />
         </div>
 
         {loading && <div className={styles.empty}>Загрузка...</div>}
-        {error && <ErrorState title="Не удалось загрузить кейсы" onRetry={fetchItems} />}
+        {error && <ErrorState title="Не удалось загрузить кейсы" onRetry={() => fetchItems(page)} />}
         {toast && (
           <div className={toast.type === 'success' ? styles.toastSuccess : styles.toastError} role="status" aria-live="polite">
             {toast.message}
@@ -173,6 +202,14 @@ export default function AdminCasesPage() {
             </div>
           </div>
         ))}
+
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          disabled={loading}
+          onChange={setPage}
+        />
       </div>
 
       <ConfirmModal

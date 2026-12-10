@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle, XCircle, Eye } from 'lucide-react';
 import { adminApi, getErrorMessage } from '@utils/adminApi';
 import ErrorState from '@components/ErrorState';
 import styles from '@styles/ModerationQueue.module.css';
 import Header from '@components/Header';
+import Pagination from '@components/Pagination';
+
+const PAGE_SIZE = 5;
 
 type ModerationItem = {
   id: string;
@@ -27,34 +30,54 @@ export default function ModerationQueuePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('pending');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const navigate = useNavigate();
 
-  const load = async () => {
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const load = useCallback(async (targetPage: number) => {
     try {
       setLoading(true);
-      const all: ModerationItem[] = [];
-      for (let page = 1; page <= 10000; page += 1) {
-        const { data } = await adminApi.get('/api/admin/moderation/queue', { params: { status: statusFilter, page, limit: 50 } });
-        all.push(...data);
-        if (data.length < 50) break;
+      setError(null);
+      const { data, headers } = await adminApi.get('/api/admin/moderation/queue', {
+        params: { status: statusFilter, page: targetPage, limit: PAGE_SIZE },
+      });
+      const totalFromHeader = Number(headers['x-total-count']);
+      const nextTotal = Number.isFinite(totalFromHeader) ? totalFromHeader : data.length;
+      setItems(data);
+      setTotal(nextTotal);
+      if (data.length === 0 && targetPage > 1 && nextTotal > 0) {
+        setPage(targetPage - 1);
+        return;
       }
-      setItems(all);
+      setPage(targetPage);
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Ошибка загрузки'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter]);
 
   useEffect(() => {
-    load();
-  }, [statusFilter]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load(page);
+  }, [load, page]);
+
+  const handleFilterChange = (value: string) => {
+    setStatusFilter(value);
+    setPage(1);
+  };
 
   const handleStatusUpdate = async (objectId: string, newStatus: string) => {
     try {
       await adminApi.patch(`/api/admin/objects/${objectId}/moderation`, { status: newStatus });
-      setItems(items.filter((i) => i.objectId !== objectId));
       window.dispatchEvent(new Event('objects:refresh'));
+      if (items.length <= 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        await load(page);
+      }
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Не удалось обновить статус'));
     }
@@ -68,7 +91,7 @@ export default function ModerationQueuePage() {
         <select
           className={styles.filterSelect}
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => handleFilterChange(e.target.value)}
         >
           <option value="pending">На проверке</option>
           <option value="approved">Одобренные</option>
@@ -78,7 +101,7 @@ export default function ModerationQueuePage() {
 
       <div className={styles.content}>
         {loading && <div className={styles.empty}>Загрузка...</div>}
-        {error && <ErrorState title="Ошибка" description={error} onRetry={load} />}
+        {error && <ErrorState title="Ошибка" description={error} onRetry={() => load(page)} />}
         {!loading && !error && items.length === 0 && (
           <div className={styles.empty}>Нет объектов в очереди</div>
         )}
@@ -123,6 +146,14 @@ export default function ModerationQueuePage() {
             </div>
           </div>
         ))}
+
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          disabled={loading}
+          onChange={setPage}
+        />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, Upload } from 'lucide-react';
 import { adminApi, getErrorMessage } from '@utils/adminApi';
@@ -8,7 +8,10 @@ import Header from '@components/Header';
 import ConfirmModal from '@components/ConfirmModal';
 import StatusBadge from '@components/StatusBadge';
 import StatusFilter from '@components/StatusFilter';
+import Pagination from '@components/Pagination';
 import styles from '@styles/AdminObjects.module.css';
+
+const PAGE_SIZE = 5;
 
 type ObjectItem = {
   id: string;
@@ -36,29 +39,48 @@ export default function AdminObjectsPage() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const navigate = useNavigate();
 
-  const fetchItems = async () => {
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const fetchItems = useCallback(async (targetPage: number) => {
     try {
       setLoading(true);
-      const all: ObjectItem[] = [];
-      for (let page = 1; page <= 10000; page += 1) {
-        const { data } = await adminApi.get('/api/admin/objects', { params: { page, limit: 50 } });
-        all.push(...data);
-        if (data.length < 50) break;
+      setError(null);
+      const { data, headers } = await adminApi.get('/api/admin/objects', {
+        params: {
+          page: targetPage,
+          limit: PAGE_SIZE,
+          ...(statusFilter ? { status: statusFilter } : {}),
+        },
+      });
+      const totalFromHeader = Number(headers['x-total-count']);
+      const nextTotal = Number.isFinite(totalFromHeader) ? totalFromHeader : data.length;
+      setItems(data);
+      setTotal(nextTotal);
+      if (data.length === 0 && targetPage > 1 && nextTotal > 0) {
+        setPage(targetPage - 1);
+        return;
       }
-      setItems(all);
+      setPage(targetPage);
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Ошибка загрузки'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchItems();
-  }, []);
+    void fetchItems(page);
+  }, [fetchItems, page]);
+
+  const handleStatusFilterChange = (value: string) => {
+    setStatusFilter(value);
+    setPage(1);
+  };
 
   const requestDelete = (id: string) => {
     setDeleteTarget(id);
@@ -72,8 +94,14 @@ export default function AdminObjectsPage() {
     try {
       await adminApi.delete(`/api/admin/objects/${id}`);
       setItems((prev) => prev.filter((i) => i.id !== id));
-      setToast({ type: 'success', message: 'Объект удалён' });
       window.dispatchEvent(new Event('objects:refresh'));
+      setToast({ type: 'success', message: 'Объект удалён' });
+      const isLastItemOnPage = items.length <= 1;
+      if (isLastItemOnPage && page > 1) {
+        setPage(page - 1);
+      } else {
+        await fetchItems(page);
+      }
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Ошибка удаления'));
       setToast({ type: 'error', message: 'Ошибка удаления' });
@@ -85,17 +113,18 @@ export default function AdminObjectsPage() {
   const handleStatusChange = async (id: string, status: string) => {
     try {
       await adminApi.patch(`/api/admin/objects/${id}/moderation`, { status });
-      setItems((prev) => prev.map((i) => i.id === id ? { ...i, moderation: { ...i.moderation, status } } : i));
       window.dispatchEvent(new Event('objects:refresh'));
       setToast({ type: 'success', message: 'Статус обновлён' });
+      const leavesCurrentFilter = Boolean(statusFilter) && status !== statusFilter;
+      if (leavesCurrentFilter && items.length <= 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        await fetchItems(page);
+      }
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Не удалось обновить статус'));
     }
   };
-
-  const filteredItems = items.filter(
-    (item) => !statusFilter || item.moderation?.status === statusFilter
-  );
 
   return (
     <div className={styles.page}>
@@ -110,21 +139,21 @@ export default function AdminObjectsPage() {
           <StatusFilter
             variant="moderation"
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={handleStatusFilterChange}
           />
         </div>
 
         {loading && <div className={styles.empty}>Загрузка...</div>}
-        {error && <ErrorState title="Не удалось загрузить объекты" onRetry={fetchItems} />}
+        {error && <ErrorState title="Не удалось загрузить объекты" onRetry={() => fetchItems(page)} />}
         {toast && (
           <div className={toast.type === 'success' ? styles.toastSuccess : styles.toastError} role="status" aria-live="polite">
             {toast.message}
           </div>
         )}
-        {!loading && !error && filteredItems.length === 0 && (
+        {!loading && !error && items.length === 0 && (
           <div className={styles.empty}>Нет объектов</div>
         )}
-        {filteredItems.map((item) => (
+        {items.map((item) => (
           <div key={item.id} className={styles.item}>
             <div className={styles.itemHeader}>
               <div className={styles.itemTitle}>{item.title}</div>
@@ -181,6 +210,14 @@ export default function AdminObjectsPage() {
             </div>
           </div>
         ))}
+
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          disabled={loading}
+          onChange={setPage}
+        />
       </div>
 
       <ConfirmModal

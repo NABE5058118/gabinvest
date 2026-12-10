@@ -5,7 +5,7 @@ import sys
 
 # Устанавливаем обязательные переменные окружения до импорта config.py,
 # иначе модуль упадёт с RuntimeError при импорте.
-os.environ.setdefault("BOT_TOKEN", "test_token_12345")
+os.environ.setdefault("BOT_TOKEN", "123456:test_token")
 os.environ.setdefault("BOT_SYNC_SECRET", "test_sync_secret")
 os.environ.setdefault("BOT_WEBHOOK_SECRET", "test_webhook_secret")
 os.environ.setdefault("WEB_APP_URL", "https://test.example.com")

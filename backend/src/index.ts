@@ -171,6 +171,7 @@ app.use(cors({
     return callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
+  exposedHeaders: ['X-Total-Count'],
 }));
 app.use(compression());
 app.use(express.json({ limit: '100kb' }));

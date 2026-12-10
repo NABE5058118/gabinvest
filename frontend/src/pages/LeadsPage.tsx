@@ -6,7 +6,10 @@ import { LEAD_STATUSES } from '@utils/status';
 import ErrorState from '@components/ErrorState';
 import Header from '@components/Header';
 import StatusBadge from '@components/StatusBadge';
+import Pagination from '@components/Pagination';
 import styles from '@styles/LeadsPage.module.css';
+
+const PAGE_SIZE = 12;
 
 const SORT_OPTIONS = [
   { value: 'createdAt_desc', label: 'Дата создания (сначала новые)' },
@@ -22,6 +25,7 @@ export default function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState('createdAt_desc');
+  const [page, setPage] = useState(1);
 
   const fetchLeads = async () => {
     try {
@@ -92,6 +96,13 @@ export default function LeadsPage() {
     }
   });
 
+  const totalPages = Math.max(1, Math.ceil(sortedLeads.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedLeads = sortedLeads.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     return date.toLocaleDateString('ru-RU', {
@@ -109,7 +120,10 @@ export default function LeadsPage() {
         <select
           className={styles.sortSelect}
           value={sort}
-          onChange={(e) => setSort(e.target.value)}
+          onChange={(e) => {
+            setSort(e.target.value);
+            setPage(1);
+          }}
         >
           {SORT_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -124,7 +138,7 @@ export default function LeadsPage() {
           <div className={styles.empty}>Нет заявок</div>
         )}
         <div className={styles.list}>
-          {sortedLeads.map((lead) => (
+          {pagedLeads.map((lead) => (
             <div key={lead.id} className={styles.item}>
               <div className={styles.itemHeader}>
                 <div className={styles.itemTitle}>
@@ -154,6 +168,13 @@ export default function LeadsPage() {
             </div>
           ))}
         </div>
+
+        <Pagination
+          page={currentPage}
+          totalPages={totalPages}
+          total={sortedLeads.length}
+          onChange={setPage}
+        />
       </div>
     </div>
   );

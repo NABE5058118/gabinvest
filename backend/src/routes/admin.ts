@@ -18,39 +18,80 @@ const requireAdmin = adminAuthMiddleware;
 const router = Router();
 const logger = createLogger('admin');
 
-async function notifyBotOfObject(objectId: string, object: { title: string; location: string; price: number; priceIndicator?: string | null; image?: string | null }): Promise<void> {
+/**
+ * Notify bot subscribers about a newly published object.
+ *
+ * The payload is built from the database (not from request body) so the bot always
+ * receives the same fields that the catalog shows. Notifications are sent only for
+ * objects whose moderation status is `approved`.
+ */
+async function notifyBotOfApprovedObject(objectId: string): Promise<void> {
   try {
+    const obj = await prisma.object.findUnique({
+      where: { id: objectId },
+      include: {
+        moderation: { select: { status: true } },
+        images: { orderBy: { sort: 'asc' }, take: 1 },
+      },
+    });
+
+    if (!obj) {
+      logger.warn('Bot object notify skipped: object not found', { objectId });
+      return;
+    }
+
+    const moderationStatus = obj.moderation?.status ?? null;
+    if (moderationStatus !== 'approved') {
+      logger.info('Bot object notify skipped: object is not approved', { objectId, moderationStatus });
+      return;
+    }
+
+    const image = obj.image || obj.images[0]?.url || null;
     const status = await sendBotWebhook(
       'object',
-      { objectId, ...object },
+      {
+        objectId: obj.id,
+        status: moderationStatus,
+        moderationStatus,
+        title: obj.title,
+        dealType: obj.dealType,
+        type: obj.type,
+        location: obj.location,
+        city: obj.city,
+        price: obj.price,
+        priceLabel: obj.priceLabel,
+        pricePerSqm: obj.pricePerSqm,
+        pricePerSqmMin: obj.pricePerSqmMin,
+        priceIndicator: obj.priceIndicator,
+        area: obj.area,
+        landArea: obj.landArea,
+        description: obj.description,
+        image,
+      },
       15000
     );
     if (status === null) return;
     logger.info('Bot object notify sent', { objectId, status });
   } catch (err: any) {
     logger.warn('Bot object notify failed', { objectId, status: err?.response?.status, message: err?.message });
-    // Don't throw - notification failure should not block object creation
+    // Don't throw - notification failure should not block moderation.
   }
 }
 
 /**
- * After an image is uploaded, ensure `object.image` points at it and notify the bot.
- * The bot delivers the photo in the new-object notification; calling it here (after
- * the image exists) guarantees the webhook payload carries a usable image URL.
+ * After an image is uploaded, ensure `object.image` points at the first image.
  *
- * Only notifies when the object had no main image before the upload, so re-uploading
- * images on an existing object does not trigger a duplicate notification.
+ * Notification is intentionally NOT sent here: moderators may upload or re-upload
+ * images while the object is still pending. Publishing is handled by the moderation
+ * endpoint, which sends a single notification once the status becomes `approved`.
  */
-async function maybeNotifyObjectImage(objectId: string): Promise<void> {
+async function syncObjectMainImage(objectId: string): Promise<void> {
   try {
     const obj = await prisma.object.findUnique({
       where: { id: objectId },
-      select: { id: true, title: true, location: true, price: true, priceIndicator: true, image: true },
+      select: { id: true, image: true },
     });
-    if (!obj) return;
-
-    // Re-upload on an already-published object: do not re-notify subscribers.
-    if (obj.image) return;
+    if (!obj || obj.image) return;
 
     const firstImage = await prisma.objectImage.findFirst({
       where: { objectId },
@@ -62,16 +103,8 @@ async function maybeNotifyObjectImage(objectId: string): Promise<void> {
       where: { id: objectId },
       data: { image: firstImage.url },
     });
-
-    await notifyBotOfObject(obj.id, {
-      title: obj.title,
-      location: obj.location,
-      price: obj.price ?? 0,
-      priceIndicator: obj.priceIndicator,
-      image: firstImage.url,
-    });
   } catch (err: any) {
-    logger.warn('Object image notify failed', { objectId, err: err?.message });
+    logger.warn('Object main image sync failed', { objectId, err: err?.message });
   }
 }
 
@@ -245,15 +278,27 @@ router.get('/objects', requireAdmin, async (req: Request, res: Response) => {
   try {
     const page = Math.max(1, Math.min(1_000_000, Number.parseInt(String(req.query.page || '1'), 10) || 1));
     const limit = Math.max(1, Math.min(50, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
-    const objects = await prisma.object.findMany({
-      skip: (page - 1) * limit,
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        images: { select: { id: true, url: true, sort: true } },
-        moderation: { select: { id: true, status: true } },
-      },
-    });
+    const statusParam = String(req.query.status || '');
+    const where: any = {};
+    if (statusParam && moderationStatusEnum.includes(statusParam as ModerationStatus)) {
+      where.moderation = { is: { status: statusParam as ModerationStatus } };
+    }
+
+    const [objects, total] = await Promise.all([
+      prisma.object.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          images: { select: { id: true, url: true, sort: true } },
+          moderation: { select: { id: true, status: true } },
+        },
+      }),
+      prisma.object.count({ where }),
+    ]);
+
+    res.setHeader('X-Total-Count', String(total));
     res.json(objects);
   } catch (error) {
     logger.error('Error fetching admin objects:', error);
@@ -640,7 +685,7 @@ router.post('/objects/:id/images', requireAdmin, imageUpload.single('image'), as
         },
       });
 
-      await maybeNotifyObjectImage(id);
+      await syncObjectMainImage(id);
 
       res.status(201).json(img);
   } catch (error: any) {
@@ -688,7 +733,7 @@ router.post('/objects/:id/images/bulk', requireAdmin, bulkImageUpload.array('ima
     );
 
     if (created.length > 0) {
-      await maybeNotifyObjectImage(id);
+      await syncObjectMainImage(id);
     }
 
     res.status(201).json(created);
@@ -1105,6 +1150,11 @@ router.patch('/objects/:id/moderation', requireAdmin, async (req: Request, res: 
     if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid moderation status' });
     const { status, note } = parsed.data;
 
+    const previous = await prisma.moderation.findUnique({
+      where: { objectId: id },
+      select: { status: true },
+    });
+
     const moderation = await prisma.moderation.upsert({
       where: { objectId: id },
       update: {
@@ -1121,6 +1171,12 @@ router.patch('/objects/:id/moderation', requireAdmin, async (req: Request, res: 
         moderatedBy: req.adminActor || 'admin',
       },
     });
+
+    // Publish notification exactly on the transition to approved. Re-saving an
+    // already approved object must not spam subscribers.
+    if (status === 'approved' && previous?.status !== 'approved') {
+      void notifyBotOfApprovedObject(id);
+    }
 
     res.json(moderation);
   } catch (error) {
@@ -1221,17 +1277,21 @@ router.get('/moderation/queue', requireAdmin, async (req: Request, res: Response
     const limit = Math.max(1, Math.min(50, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
     const where: any = {};
     if (statusParam !== 'all') where.status = statusParam as ModerationStatus;
-    const moderations = await prisma.moderation.findMany({
-      where,
-      skip: (page - 1) * limit,
-      take: limit,
-      include: {
-        object: {
-          select: { id: true, title: true, type: true, price: true, location: true },
+    const [moderations, total] = await Promise.all([
+      prisma.moderation.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        include: {
+          object: {
+            select: { id: true, title: true, type: true, price: true, location: true },
+          },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.moderation.count({ where }),
+    ]);
+    res.setHeader('X-Total-Count', String(total));
     res.json(moderations);
   } catch (error) {
     logger.error('Error fetching moderation queue:', error);
