@@ -26,6 +26,7 @@ import commissionsRouter from './routes/commissions.js';
 import { createLogger } from './utils/logger.js';
 import { PrismaRateLimitStore } from './utils/prismaRateLimitStore.js';
 import { validateBotWebhookConfig } from './lib/botWebhook.js';
+import multer from 'multer';
 
 dotenv.config();
 
@@ -265,6 +266,7 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
   const requestId = res.getHeader('X-Request-ID');
   logger.error('Unhandled error', {
     message: err?.message,
+    code: err?.code,
     url: req.path,
     method: req.method,
     ip: req.ip,
@@ -272,6 +274,22 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
   });
   if (err?.message === 'Not allowed by CORS') {
     res.status(403).json({ error: 'Not allowed by CORS', requestId });
+    return;
+  }
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({ error: 'Файл слишком большой', requestId });
+      return;
+    }
+    if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
+      res.status(400).json({ error: 'Некорректные данные загрузки файла', requestId });
+      return;
+    }
+    res.status(400).json({ error: err.message || 'Ошибка загрузки файла', requestId });
+    return;
+  }
+  if (err?.message === 'Invalid file type' || err?.message === 'Invalid file extension') {
+    res.status(400).json({ error: 'Недопустимый тип файла', requestId });
     return;
   }
   if (err?.type === 'entity.too.large') {

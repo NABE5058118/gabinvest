@@ -33,6 +33,12 @@ export default function AdminOfferUpload() {
     e.preventDefault();
     if (!file || !id) return;
 
+    const maxBytes = 100 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setError('Файл слишком большой. Максимальный размер — 100 МБ.');
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -88,7 +94,7 @@ export default function AdminOfferUpload() {
                 <div>
                   <Upload size={32} strokeWidth={2} style={{ marginBottom: 8 }} />
                   <div>Нажмите, чтобы выбрать файл</div>
-                  <div style={{ fontSize: 12, color: '#999' }}>PDF или PPTX, до 20 МБ</div>
+                  <div style={{ fontSize: 12, color: '#999' }}>PDF или PPTX, до 100 МБ</div>
                 </div>
               )}
             </label>

@@ -171,7 +171,7 @@ export default function AdminObjectsPage() {
               Площадь: {item.area} м² • Доходность: {item.yieldPercent}%
             </div>
         {item.offerFileName && (
-          <div className={styles.itemMeta}>КП: {normalizeOfferFileName(item.offerFileName)}</div>
+          <div className={styles.itemMeta}>Презентация: {normalizeOfferFileName(item.offerFileName)}</div>
         )}
         <div className={styles.itemMeta}>
           {(item.images && item.images.length > 0 ? item.images : (item.image ? [{ id: 'legacy', url: item.image }] : [])).map((img) => (
@@ -198,7 +198,7 @@ export default function AdminObjectsPage() {
                 onClick={() => navigate(`/admin/objects/${item.id}/offer`)}
               >
                 <Upload size={16} strokeWidth={2} style={{ marginRight: 4 }} />
-                КП
+                Презентация
               </button>
               <button
                 className={`${styles.actionBtn} ${styles.dangerAction}`}

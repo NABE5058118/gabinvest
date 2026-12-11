@@ -95,6 +95,9 @@ export type LeadPayload = {
   name: string;
   phone: string;
   comment?: string;
+  purpose?: 'consultation' | 'presentation';
+  consent?: boolean;
+  clientId?: string;
 };
 
 export type Lead = {
@@ -103,6 +106,7 @@ export type Lead = {
   name: string;
   phone: string;
   comment?: string;
+  purpose?: 'consultation' | 'presentation';
   status: string;
   createdAt: string;
   object?: {

@@ -312,6 +312,7 @@ model Lead {
   name      String
   phone     String
   comment   String?
+  purpose   String   @default("consultation")
   status    String   @default("new")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -322,6 +323,7 @@ model Lead {
   @@index([clientId])
   @@index([objectId])
   @@index([status])
+  @@index([purpose])
   @@index([createdAt])
   @@index([userId, createdAt])
   @@index([clientId, createdAt])

@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Header from '@components/Header';
-import { adminApi } from '@utils/adminApi';
+import { adminApi, getErrorMessage } from '@utils/adminApi';
 import { CITIES, OBJECT_TYPES } from '../../data/cities';
 import styles from '@styles/AdminObjectForm.module.css';
 
@@ -132,6 +132,11 @@ export default function AdminObjectForm() {
 
   const uploadImages = async (objectId: string): Promise<void> => {
     if (!imageFiles.length) return;
+    const maxBytes = 20 * 1024 * 1024;
+    const tooLarge = imageFiles.find((file) => file.size > maxBytes);
+    if (tooLarge) {
+      throw new Error(`Файл "${tooLarge.name}" слишком большой. Максимальный размер фото — 20 МБ.`);
+    }
     const formData = new FormData();
     imageFiles.forEach((file) => formData.append('images', file));
     await adminApi.post(`/api/admin/objects/${objectId}/images/bulk`, formData, {
@@ -289,8 +294,7 @@ export default function AdminObjectForm() {
         navigate('/admin/object');
       }, 1000);
     } catch (err: unknown) {
-      const backendMessage = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
-      const message = backendMessage || 'Ошибка сохранения';
+      const message = getErrorMessage(err, 'Ошибка сохранения');
       setError(message);
       setToast({ type: 'error', message });
     } finally {

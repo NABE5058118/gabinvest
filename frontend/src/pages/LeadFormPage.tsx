@@ -124,6 +124,7 @@ export default function LeadFormPage() {
         name: form.name,
         phone: form.phone,
         comment: form.comment,
+        purpose: 'consultation',
         consent: agreed,
         clientId: getLeadClientId(),
       });

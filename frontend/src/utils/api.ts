@@ -82,9 +82,17 @@ api.interceptors.response.use(
 );
 
 export function getErrorMessage(err: unknown, fallback: string): string {
+  const status = (err as { response?: { status?: number } })?.response?.status;
+  const serverError = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data?.error;
+  const serverMessage = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+
+  if (status === 413) {
+    return serverError || serverMessage || 'Файл слишком большой';
+  }
+
   return (
-    (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data?.error ??
-    (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+    serverError ??
+    serverMessage ??
     (err as Error)?.message ??
     fallback
   );

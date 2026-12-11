@@ -1,41 +1,75 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { MapPin, ChevronDown, Download } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { ObjectType } from '@utils/types';
 import { api, getErrorMessage } from '@utils/api';
+import { getLeadClientId } from '@utils/types';
+import { useAuth } from '@context/AuthContext';
+import { formatPhone } from '@utils/formatPhone';
 import Header from '@components/Header';
 import ErrorState from '@components/ErrorState';
-import { normalizeOfferFileName } from '@utils/filename';
-import styles from '@styles/OfferPage.module.css';
-
-  function ExpandableSection({ title, children, defaultOpen = false }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
-
-  return (
-    <div className={styles.section}>
-      <button
-        className={styles.sectionHeader}
-        onClick={() => setIsOpen(!isOpen)}
-        aria-expanded={isOpen}
-      >
-        <span className={styles.sectionTitle}>{title}</span>
-        <ChevronDown
-          className={`${styles.chevron} ${isOpen ? styles.chevronOpen : ''}`}
-          size={20}
-          strokeWidth={2}
-        />
-      </button>
-      {isOpen && <div className={styles.sectionBody}>{children}</div>}
-    </div>
-  );
-}
+import styles from '@styles/LeadFormPage.module.css';
+import offerStyles from '@styles/OfferPage.module.css';
 
 export default function OfferPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const phoneCursorRef = useRef<number | null>(null);
   const [object, setObject] = useState<ObjectType | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    name: '',
+    phone: '+7',
+    comment: '',
+  });
+  const [agreed, setAgreed] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+      setForm((prev) => ({
+        ...prev,
+        name: fullName || prev.name,
+        phone: user.phone ? formatPhone(user.phone) : prev.phone,
+      }));
+    }
+  }, [user]);
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const cursorPosition = input.selectionStart || 0;
+    const digitsBeforeCursor = input.value.slice(0, cursorPosition).replace(/\D/g, '').length;
+
+    const formatted = formatPhone(e.target.value);
+    setForm((prev) => ({ ...prev, phone: formatted }));
+
+    let digitsSeen = 0;
+    let nextPosition = formatted.length;
+    for (let i = 0; i < formatted.length; i++) {
+      if (/\d/.test(formatted[i])) {
+        digitsSeen++;
+        if (digitsSeen === digitsBeforeCursor) {
+          nextPosition = i + 1;
+          break;
+        }
+      }
+    }
+
+    nextPosition = Math.min(nextPosition, formatted.length);
+    phoneCursorRef.current = nextPosition;
+  };
+
+  useEffect(() => {
+    if (phoneCursorRef.current !== null && phoneInputRef.current) {
+      phoneInputRef.current.setSelectionRange(phoneCursorRef.current, phoneCursorRef.current);
+      phoneCursorRef.current = null;
+    }
+  }, [form.phone]);
 
   const fetchObject = async () => {
     if (!id) return;
@@ -58,133 +92,138 @@ export default function OfferPage() {
 
   if (loading) {
     return (
-      <div className={styles.page}>
-        <div className={styles.error}>Загрузка...</div>
+      <div className={offerStyles.page}>
+        <div className={offerStyles.error}>Загрузка...</div>
       </div>
     );
   }
 
   if (error || !object) {
     return (
-      <div className={styles.page}>
+      <div className={offerStyles.page}>
         <Header onBack={() => navigate(`/objects/${id}`)} title="Запросить презентацию" />
-        <ErrorState title="Не удалось загрузить предложение" description={error || undefined} onRetry={fetchObject} />
+        <ErrorState title="Не удалось загрузить объект" description={error || undefined} onRetry={fetchObject} />
       </div>
     );
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const offer = (object.commercialOffer?.content || {}) as any;
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!agreed || !id) return;
 
-  const handleDownload = () => {
-    if (!object.offerFileUrl || !id) return;
-    const a = document.createElement('a');
-    a.href = `/api/objects/${id}/offer/download`;
-    a.click();
+    setSubmitError(null);
+
+    const phoneDigits = form.phone.replace(/\D/g, '');
+    if (phoneDigits.length < 11 || !/^[78]/.test(phoneDigits)) {
+      setSubmitError('Введите полный номер телефона');
+      return;
+    }
+
+    try {
+      const response = await api.post('/api/leads', {
+        objectId: id,
+        name: form.name,
+        phone: form.phone,
+        comment: form.comment,
+        purpose: 'presentation',
+        consent: agreed,
+        clientId: getLeadClientId(),
+      });
+      if (response.data?.guestToken) localStorage.setItem('lead_client_id', response.data.guestToken);
+      setSubmitted(true);
+      setTimeout(() => navigate('/lead-success'), 800);
+    } catch (err: unknown) {
+      setSubmitError(getErrorMessage(err, 'Не удалось отправить запрос. Попробуйте ещё раз.'));
+    }
   };
 
   return (
-    <div className={styles.page}>
-      <Header onBack={() => navigate(`/objects/${id}`)} title="Запросить презентацию" />
+    <main className={styles.page}>
+      <Header onBack={() => navigate(`/objects/${id}`)} title="Запросить презентацию">
+        {object && <div className={styles.objectTitle}>{object.title}</div>}
+      </Header>
 
-      <div className={styles.content}>
-        <div className={styles.objectHeader}>
-          <div className={styles.objectTitle}>{object.title}</div>
-          <div className={styles.objectLocation}>
+      <form className={styles.form} onSubmit={handleSubmit}>
+        <div className={offerStyles.objectHeader}>
+          <div className={offerStyles.objectTitle}>{object.title}</div>
+          <div className={offerStyles.objectLocation}>
             <MapPin size={14} strokeWidth={2} />
             {object.location}
           </div>
         </div>
 
-        {object.offerFileUrl ? (
-          <button className={styles.primaryBtn} onClick={handleDownload}>
-            <Download size={18} strokeWidth={2} style={{ marginRight: 8 }} />
-            Скачать презентацию ({normalizeOfferFileName(object.offerFileName || '') || 'PDF/PPTX'})
-          </button>
-        ) : (
-      <div className={styles.emptyState} role="status">Презентация ещё не загружена</div>
-        )}
+        <p className={styles.subtitle} style={{ marginBottom: 16 }}>
+          Оставьте контакты — менеджер отправит презентацию по объекту.
+        </p>
 
-        {!object.offerFileUrl && Object.keys(offer).length > 0 && (
-          <>
-            {offer.паспорт_объекта && (
-              <ExpandableSection title="Паспорт объекта" defaultOpen>
-                {Object.entries(offer.паспорт_объекта).map(([key, value]) => (
-                  <div key={key} className={styles.row}>
-                    <span className={styles.label}>{key}</span>
-                    <span className={styles.value}>
-                      {typeof value === 'object' ? JSON.stringify(value) : String(value)}
-                    </span>
-                  </div>
-                ))}
-              </ExpandableSection>
-            )}
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="name">Ваше имя</label>
+          <input
+            id="name"
+            className={styles.input}
+            type="text"
+            placeholder="Иван Иванов"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            required
+          />
+        </div>
 
-            {offer.арендный_бизнес && (
-              <ExpandableSection title="Арендный бизнес" defaultOpen>
-                {offer.арендный_бизнес.якорные_арендаторы && (
-                  <div className={styles.subsection}>
-                    <h3 className={styles.subsectionTitle}>Якорные арендаторы</h3>
-                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                    {(offer.арендный_бизнес.якорные_арендаторы as any).map((tenant: { название: string; площадь: string; срок_договора: string }, idx: number) => (
-                      <div key={idx} className={styles.tenantRow}>
-                        <span className={styles.tenantName}>{tenant.название}</span>
-                        <span className={styles.tenantValue}>{tenant.площадь} м² • {tenant.срок_договора}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {Object.entries(offer.арендный_бизнес).map(([key, value]) => {
-                  if (key === 'якорные_арендаторы') return null;
-                  return (
-                    <div key={key} className={styles.row}>
-                      <span className={styles.label}>{key}</span>
-                      <span className={styles.value}>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</span>
-                    </div>
-                  );
-                })}
-              </ExpandableSection>
-            )}
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="presentation-phone">Телефон</label>
+          <input
+            id="presentation-phone"
+            ref={phoneInputRef}
+            className={styles.input}
+            type="tel"
+            placeholder="+7 (___) ___-__-__"
+            value={form.phone}
+            onChange={handlePhoneChange}
+            required
+          />
+        </div>
 
-            {offer.условия_сделки && (
-              <ExpandableSection title="Условия сделки">
-                {Object.entries(offer.условия_сделки).map(([key, value]) => (
-                  <div key={key} className={styles.row}>
-                    <span className={styles.label}>{key}</span>
-                    <span className={styles.value}>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</span>
-                  </div>
-                ))}
-              </ExpandableSection>
-            )}
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="comment">Комментарий (необязательно)</label>
+          <textarea
+            id="comment"
+            className={styles.textarea}
+            placeholder="Удобный способ связи, вопросы по объекту"
+            value={form.comment}
+            onChange={(e) => setForm({ ...form, comment: e.target.value })}
+            rows={4}
+          />
+        </div>
 
-            {offer.техническое_состояние && (
-              <ExpandableSection title="Техническое состояние">
-                {Object.entries(offer.техническое_состояние).map(([key, value]) => (
-                  <div key={key} className={styles.row}>
-                    <span className={styles.label}>{key}</span>
-                    <span className={styles.value}>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</span>
-                  </div>
-                ))}
-              </ExpandableSection>
-            )}
+        <label className={styles.checkbox}>
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            required
+          />
+          <span>Согласен на обработку персональных данных</span>
+        </label>
 
-            {offer.контакты && (
-              <ExpandableSection title="Контакты">
-                {Object.entries(offer.контакты).map(([key, value]) => (
-                  <div key={key} className={styles.row}>
-                    <span className={styles.label}>{key}</span>
-                    <span className={styles.value}>{String(value)}</span>
-                  </div>
-                ))}
-              </ExpandableSection>
-            )}
-          </>
-        )}
+        {submitError && <div className={styles.error} role="status" aria-live="polite">{submitError}</div>}
+        {submitted && <div className={styles.success} role="status" aria-live="polite">Запрос отправлен!</div>}
 
-        <button className={styles.primaryBtn} onClick={() => navigate(`/objects/${id}/lead`)}>
-          Оставить заявку
+        <button
+          type="submit"
+          className={styles.submitBtn}
+          disabled={!agreed || submitted}
+        >
+          {submitted ? 'Отправлено' : 'Запросить презентацию'}
         </button>
-      </div>
-    </div>
+
+        <button
+          type="button"
+          className={styles.cancelBtn}
+          onClick={() => navigate(`/objects/${id}`)}
+        >
+          Отмена
+        </button>
+      </form>
+    </main>
   );
 }

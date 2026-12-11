@@ -21,6 +21,7 @@ const leadSchema = z.object({
   name: z.string().trim().min(2, 'Имя слишком короткое').max(200),
   phone: z.string().trim().min(10, 'Некорректный номер телефона').max(40),
   comment: z.string().max(2000).optional(),
+  purpose: z.enum(['consultation', 'presentation']).default('consultation'),
   consent: z.boolean().refine((v) => v === true, {
     message: 'Необходимо согласие на обработку персональных данных',
   }),
@@ -139,7 +140,7 @@ router.post('/', optionalAuth, async (req: Request, res: Response) => {
     const parsed = leadSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
 
-    const { objectId, name, phone, comment, clientId: guestToken } = parsed.data;
+    const { objectId, name, phone, comment, purpose, clientId: guestToken } = parsed.data;
     const userId = req.userId || undefined;
     if (userId) await mergeGuestLeads(guestToken, userId);
 
@@ -164,6 +165,7 @@ router.post('/', optionalAuth, async (req: Request, res: Response) => {
         name,
         phone,
         comment,
+        purpose,
         consents: {
           create: {
             consentType: 'pd_processing',
@@ -176,17 +178,19 @@ router.post('/', optionalAuth, async (req: Request, res: Response) => {
       },
       select: {
         id: true, objectId: true, userId: true, clientId: true,
-        name: true, phone: true, comment: true, status: true, createdAt: true,
+        name: true, phone: true, comment: true, purpose: true, status: true, createdAt: true,
       },
     });
 
     logger.info('Lead created', { leadId: lead.id, objectId, userId });
 
     const priceDisplay = obj.priceLabel ? obj.priceLabel : (obj.price !== null && obj.price !== undefined ? `${obj.price.toLocaleString('ru-RU')} ₽` : 'Цена по запросу');
+    const purposeLabel = purpose === 'presentation' ? 'Запрос презентации' : 'Консультация / заявка';
 
     const message = `
-<b>Новая заявка!</b>
+<b>${purpose === 'presentation' ? 'Запрос презентации!' : 'Новая заявка!'}</b>
 
+<b>Тип:</b> ${escapeHtml(purposeLabel)}
 <b>Объект:</b> ${escapeHtml(obj.title)}
 <b>Локация:</b> ${escapeHtml(obj.location)}
 <b>Цена:</b> ${priceDisplay}

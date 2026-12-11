@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Header from '@components/Header';
-import { adminApi } from '@utils/adminApi';
+import { adminApi, getErrorMessage } from '@utils/adminApi';
 import styles from '@styles/AdminCaseForm.module.css';
 
 type CaseItem = {
@@ -89,6 +89,11 @@ export default function AdminCaseForm() {
 
   const uploadImages = async (caseId: string): Promise<void> => {
     if (!newImageFiles.length) return;
+    const maxBytes = 20 * 1024 * 1024;
+    const tooLarge = newImageFiles.find((file) => file.size > maxBytes);
+    if (tooLarge) {
+      throw new Error(`Файл "${tooLarge.name}" слишком большой. Максимальный размер фото — 20 МБ.`);
+    }
     const formData = new FormData();
     newImageFiles.forEach((file) => formData.append('images', file));
     await adminApi.post(`/api/admin/cases/${caseId}/images`, formData, {
@@ -98,6 +103,10 @@ export default function AdminCaseForm() {
 
   const uploadSingleImage = async (caseId: string, field: 'before' | 'after', file: File | null): Promise<void> => {
     if (!file) return;
+    const maxBytes = 20 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      throw new Error(`Файл "${file.name}" слишком большой. Максимальный размер фото — 20 МБ.`);
+    }
     const formData = new FormData();
     formData.append('image', file);
     const endpoint = field === 'before' ? 'image-before' : 'image-after';
@@ -169,8 +178,7 @@ export default function AdminCaseForm() {
         navigate('/admin/cases');
       }, 1000);
     } catch (err: unknown) {
-      const backendMessage = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
-      const message = backendMessage || 'Ошибка сохранения';
+      const message = getErrorMessage(err, 'Ошибка сохранения');
       setError(message);
       setToast({ type: 'error', message });
     } finally {
