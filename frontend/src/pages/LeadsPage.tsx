@@ -160,7 +160,7 @@ export default function LeadsPage() {
                 </div>
               </div>
               <div className={styles.itemMeta}>
-                <div><strong>Тип:</strong> {lead.purpose === 'presentation' ? 'Запрос презентации' : 'Консультация'}</div>
+                <div><strong>Тип:</strong> {lead.purpose === 'presentation' ? 'Запрос презентации' : 'Заявка'}</div>
                 <div><strong>Клиент:</strong> {lead.name}</div>
                 <div><strong>Телефон:</strong> {lead.phone}</div>
                 {lead.comment && <div><strong>Комментарий:</strong> {lead.comment}</div>}
