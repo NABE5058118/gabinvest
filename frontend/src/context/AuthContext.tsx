@@ -147,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('storage', handleStorage);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [loading, refreshUser]);
+  }, [loading, refreshUser, user]);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout, updateUser, refreshUser }}>
@@ -156,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used within AuthProvider');

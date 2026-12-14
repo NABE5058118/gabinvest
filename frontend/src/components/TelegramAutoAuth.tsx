@@ -47,7 +47,7 @@ export default function TelegramAutoAuth() {
     return () => {
       cancelled = true;
     };
-  }, [authLogin, navigate]);
+  }, [authLogin, navigate, user]);
 
   if (status === 'loading') {
     return null;

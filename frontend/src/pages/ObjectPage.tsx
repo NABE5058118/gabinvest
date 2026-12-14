@@ -51,6 +51,7 @@ const ObjectPage = () => {
   }, [id]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- The request updates loading state and object data.
     fetchObject();
   }, [fetchObject]);
 

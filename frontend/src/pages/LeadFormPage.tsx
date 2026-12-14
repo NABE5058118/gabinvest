@@ -30,7 +30,7 @@ export default function LeadFormPage() {
   useEffect(() => {
     if (user) {
       const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Sync form defaults when the authenticated profile loads.
       setForm((prev) => ({
         ...prev,
         name: fullName || prev.name,
@@ -85,6 +85,7 @@ export default function LeadFormPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- The request updates loading state and object data.
     fetchObject();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
