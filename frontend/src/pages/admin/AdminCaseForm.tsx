@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Header from '@components/Header';
+import Toast, { type ToastMessage } from '@components/Toast';
 import { adminApi, getErrorMessage } from '@utils/adminApi';
 import styles from '@styles/AdminCaseForm.module.css';
 
@@ -30,7 +31,7 @@ export default function AdminCaseForm() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const [loading, setLoading] = useState(false);
   const [beforeFile, setBeforeFile] = useState<File | null>(null);
   const [afterFile, setAfterFile] = useState<File | null>(null);
@@ -190,14 +191,10 @@ export default function AdminCaseForm() {
     <div className={styles.page}>
       <Header onBack={() => navigate('/admin/cases')} title={id && id !== 'new' ? 'Редактировать кейс' : 'Новый кейс'} />
 
+      <Toast toast={toast} onClose={() => setToast(null)} />
+
       <form className={styles.form} onSubmit={handleSubmit}>
         {error && <div className={styles.error} role="status" aria-live="polite">{error}</div>}
-
-        {toast && (
-          <div className={toast.type === 'success' ? styles.toastSuccess : styles.toastError} role="status" aria-live="polite">
-            {toast.message}
-          </div>
-        )}
 
         <div className={styles.field}>
           <label className={styles.label} htmlFor="title">Название</label>

@@ -33,6 +33,9 @@ type ObjectItem = {
   title: string;
   type: string;
   price?: number | null;
+  priceLabel?: string | null;
+  pricePerSqm?: number | null;
+  pricePerSqmMin?: number | null;
   dealType?: 'sale' | 'rent';
   location: string;
   city?: string;
@@ -196,7 +199,25 @@ export default function AdminObjectsPage() {
           />
         )}
         {!loading && !error && items.length === 0 && (
-          <div className={styles.empty}>Нет объектов</div>
+          hasFilters ? (
+            <EmptyState
+              title="Ничего не найдено"
+              description="Измените поисковый запрос или сбросьте фильтры."
+              icon={<Search size={28} strokeWidth={1.6} />}
+              action={<button type="button" onClick={resetFilters}>Сбросить фильтры</button>}
+            />
+          ) : (
+            <EmptyState
+              title="Пока нет объектов"
+              description="Добавьте первый объект, чтобы он появился в каталоге."
+              icon={<LayoutGrid size={28} strokeWidth={1.6} />}
+              action={
+                <button type="button" onClick={() => navigate('/admin/objects/new')}>
+                  Добавить объект
+                </button>
+              }
+            />
+          )
         )}
         {items.map((item) => (
           <div key={item.id} className={styles.item}>
@@ -282,7 +303,8 @@ export default function AdminObjectsPage() {
               {item.city && <div className={styles.itemMeta}>{item.city}</div>}
               <div className={styles.itemMeta}>
                 Площадь: {item.area ?? '—'} м²
-                {item.yieldPercent !== undefined && ` • Доходность: ${item.yieldPercent}%`}
+                {item.paybackYears !== undefined && item.paybackYears !== null
+                  && ` • Окупаемость: ${item.paybackYears} лет`}
               </div>
               {item.offerFileName && (
                 <div className={styles.itemMeta}>Презентация: {normalizeOfferFileName(item.offerFileName)}</div>
