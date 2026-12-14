@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Heart, MapPin, BuildingComplex, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useFavorites } from '@context/FavoritesContext';
 import { useObjects } from '@utils/useObjects';
+import { DEAL_TYPE_FILTER_OPTIONS } from '@utils/types';
 import CatalogHeader from '@components/CatalogHeader';
 import CatalogFilters, { type Filters } from '@components/CatalogFilters';
 import ErrorState from '@components/ErrorState';
@@ -16,6 +17,7 @@ export default function CatalogPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<Filters>({
     types: [],
+    dealType: '',
     minPrice: '',
     maxPrice: '',
     minArea: '',
@@ -23,7 +25,6 @@ export default function CatalogPage() {
     minLandArea: '',
     maxLandArea: '',
     city: '',
-    anchorTenant: '',
     sortBy: 'createdAt' as SortOption,
     sortOrder: 'desc' as 'asc' | 'desc',
     leaseEndYearBefore: '',
@@ -31,54 +32,13 @@ export default function CatalogPage() {
   });
   const { objects, loading, error, refetch } = useObjects(filters);
 
-  if (loading) {
-    return (
-      <main className={styles.page}>
-        <CatalogHeader
-          styles={styles}
-          refetch={refetch}
-          setShowFilters={setShowFilters}
-          loading={loading}
-        />
-        <div className={styles.list}>
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className={styles.skeletonCard}>
-              <div className={styles.skeletonImage} />
-              <div className={styles.skeletonBody}>
-                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-                <div className={styles.skeletonLine} />
-                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </main>
-    );
-  }
-
-  if (error) {
-    return (
-      <main className={styles.page}>
-        <CatalogHeader
-          styles={styles}
-          refetch={refetch}
-          setShowFilters={setShowFilters}
-          loading={loading}
-        />
-        <ErrorState title="Не удалось загрузить объекты" description={error} onRetry={refetch} />
-      </main>
-    );
-  }
-
-  const sortedObjects = objects;
-
   const resetFilters = () => {
-    const reset = {
-      types: [], minPrice: '', maxPrice: '', minArea: '', maxArea: '', minLandArea: '', maxLandArea: '', city: '', anchorTenant: '',
+    setFilters({
+      types: [], dealType: '', minPrice: '', maxPrice: '', minArea: '', maxArea: '',
+      minLandArea: '', maxLandArea: '', city: '',
       sortBy: 'createdAt' as SortOption, sortOrder: 'desc' as 'asc' | 'desc',
       leaseEndYearBefore: '', leaseEndYearAfter: '',
-    };
-    setFilters(reset);
+    });
   };
 
   const typeLabels: Record<string, string> = {
@@ -106,6 +66,20 @@ export default function CatalogPage() {
         loading={loading}
       />
 
+      <div className={styles.filterChips} role="group" aria-label="Тип сделки">
+        {DEAL_TYPE_FILTER_OPTIONS.map((option) => (
+          <button
+            key={option.value || 'all'}
+            type="button"
+            className={`${styles.chip} ${filters.dealType === option.value ? styles.chipActive : ''}`}
+            aria-pressed={filters.dealType === option.value}
+            onClick={() => setFilters((prev) => ({ ...prev, dealType: option.value }))}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
       <CatalogFilters
         styles={styles}
         filters={filters}
@@ -115,8 +89,23 @@ export default function CatalogPage() {
         resetFilters={resetFilters}
       />
 
-      <div className={styles.list}>
-        {sortedObjects.length === 0 ? (
+      {loading ? (
+        <div className={styles.list}>
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className={styles.skeletonCard}>
+              <div className={styles.skeletonImage} />
+              <div className={styles.skeletonBody}>
+                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
+                <div className={styles.skeletonLine} />
+                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : error ? (
+        <ErrorState title="Не удалось загрузить объекты" description={error} onRetry={refetch} />
+      ) : objects.length === 0 ? (
+        <div className={styles.list}>
           <div className={styles.empty}>
             <div className={styles.emptyIcon}>
               <BuildingComplex size={64} strokeWidth={1} color="#ccc" />
@@ -126,8 +115,10 @@ export default function CatalogPage() {
               Сбросить фильтры
             </button>
           </div>
-        ) : (
-          sortedObjects.map((obj, idx) => (
+        </div>
+      ) : (
+        <div className={styles.list}>
+          {objects.map((obj, idx) => (
             <div
               key={obj.id}
               className={styles.card}
@@ -201,40 +192,35 @@ export default function CatalogPage() {
                   />
                 </button>
               </div>
-                <div className={styles.cardBody}>
-                  <h3 className={styles.cardTitle}>{obj.title}</h3>
-                  <p className={styles.cardLocation}>
-                    <MapPin size={12} strokeWidth={2} />
-                    {obj.location}
-                  </p>
-                  <div className={styles.cardFooter}>
-                    {obj.priceLabel ? (
-                      <span className={styles.price}>{obj.priceLabel}</span>
-                    ) : obj.dealType === 'rent' ? (
-                      obj.pricePerSqmMin !== undefined && obj.pricePerSqmMin !== null && obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
-                        <span className={styles.price}>от {obj.pricePerSqmMin.toLocaleString('ru-RU')} ₽/м²</span>
-                      ) : obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
-                        <span className={styles.price}>{obj.pricePerSqm.toLocaleString('ru-RU')} ₽/м²</span>
-                      ) : (
-                        <span className={styles.price}>Цена по запросу</span>
-                      )
-                    ) : obj.price !== undefined && obj.price !== null ? (
-                      <span className={styles.price}>{obj.price.toLocaleString('ru-RU')} ₽</span>
+              <div className={styles.cardBody}>
+                <h3 className={styles.cardTitle}>{obj.title}</h3>
+                <p className={styles.cardLocation}>
+                  <MapPin size={12} strokeWidth={2} />
+                  {obj.location}
+                </p>
+                <div className={styles.cardFooter}>
+                  {obj.priceLabel ? (
+                    <span className={styles.price}>{obj.priceLabel}</span>
+                  ) : obj.dealType === 'rent' ? (
+                    obj.pricePerSqmMin !== undefined && obj.pricePerSqmMin !== null && obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
+                      <span className={styles.price}>от {obj.pricePerSqmMin.toLocaleString('ru-RU')} ₽/м²</span>
+                    ) : obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
+                      <span className={styles.price}>{obj.pricePerSqm.toLocaleString('ru-RU')} ₽/м²</span>
                     ) : (
                       <span className={styles.price}>Цена по запросу</span>
-                    )}
-                    {obj.paybackYears && <span className={styles.yield}>Окупаемость: {obj.paybackYears} лет</span>}
-                  </div>
-                  {obj.anchorTenantName && (
-                    <div className={styles.anchorTenant}>
-                      Якорный арендатор: {obj.anchorTenantName}
-                    </div>
+                    )
+                  ) : obj.price !== undefined && obj.price !== null ? (
+                    <span className={styles.price}>{obj.price.toLocaleString('ru-RU')} ₽</span>
+                  ) : (
+                    <span className={styles.price}>Цена по запросу</span>
                   )}
+                  {obj.paybackYears && <span className={styles.payback}>Окупаемость: {obj.paybackYears} лет</span>}
                 </div>
+              </div>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </main>
   );
 }

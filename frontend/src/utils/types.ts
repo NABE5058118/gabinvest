@@ -1,7 +1,16 @@
+export type DealType = 'sale' | 'rent';
+export type DealTypeFilter = '' | DealType;
+
+export const DEAL_TYPE_FILTER_OPTIONS: Array<{ value: DealTypeFilter; label: string }> = [
+  { value: '', label: 'Все' },
+  { value: 'sale', label: 'Продажа' },
+  { value: 'rent', label: 'Аренда' },
+];
+
 export interface ObjectType {
   id: string;
   title: string;
-  dealType?: 'sale' | 'rent';
+  dealType?: DealType;
   type: string;
   price?: number | null;
   priceLabel?: string | null;
@@ -18,7 +27,6 @@ export interface ObjectType {
   monthlyRent?: number;
   annualRevenue?: number;
   leaseEndYear?: number | null;
-  anchorTenantName?: string;
   priceIndicator?: 'below_market' | 'market' | 'above_market';
   images?: Array<{ id: string; url: string; sort: number }>;
   offerFileUrl?: string;
@@ -31,56 +39,10 @@ export interface ObjectType {
     objectId: string;
     content: unknown;
   };
-  tenants?: Array<{
-    id: string;
-    name: string;
-    isAnchor: boolean;
-    category?: string;
-  }>;
-  leases?: Array<{
-    id: string;
-    startDate: string;
-    endDate: string;
-    monthlyRent: number;
-    isFixed: boolean;
-    percentOfTurnover?: number;
-    indexationPercent?: number;
-    tenant: { id: string; name: string };
-  }>;
-  expenses?: Array<{
-    id: string;
-    name: string;
-    amount: number;
-    compensatedByTenant: boolean;
-    ownerOnly: boolean;
-    note?: string;
-  }>;
-  legalConstraints?: Array<{
-    id: string;
-    type: string;
-    description: string;
-  }>;
-  engineeringSpec?: {
-    id: string;
-    electricityKw?: number;
-    waterParams?: string;
-    gasParams?: string;
-  };
-  vatRate?: {
-    id: string;
-    rate: number;
-    note?: string;
-  };
   moderation?: {
     id: string;
     status: string;
     note?: string;
-  };
-  placement?: {
-    id: string;
-    type: string;
-    price?: number;
-    isExclusive: boolean;
   };
 }
 

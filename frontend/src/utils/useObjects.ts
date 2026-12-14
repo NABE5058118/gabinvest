@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from './api';
-import type { ObjectType } from './types';
+import type { DealTypeFilter, ObjectType } from './types';
 
 interface ObjectsResponse {
   objects: ObjectType[];
@@ -12,6 +12,7 @@ interface ObjectsResponse {
 
 export type ObjectQueryFilters = {
   types?: string[];
+  dealType?: DealTypeFilter;
   minPrice?: string;
   maxPrice?: string;
   minArea?: string;
@@ -19,7 +20,6 @@ export type ObjectQueryFilters = {
   minLandArea?: string;
   maxLandArea?: string;
   city?: string;
-  anchorTenant?: string;
   sortBy?: 'createdAt' | 'price' | 'area' | 'landArea' | 'leaseEndYear';
   sortOrder?: 'asc' | 'desc';
   leaseEndYearBefore?: string;

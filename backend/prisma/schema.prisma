@@ -117,7 +117,6 @@ model Object {
   monthlyRent     Int?
   annualRevenue   Int?
   leaseEndYear    Int?
-  anchorTenantName String?
   priceIndicator  PriceIndicator?
   @@index([city])
   @@index([type])
@@ -189,7 +188,6 @@ model CaseImage {
 model Tenant {
   id        String   @id @default(cuid())
   name      String
-  isAnchor  Boolean  @default(false)
   category  String?
   objectId  String
   object    Object   @relation(fields: [objectId], references: [id], onDelete: Cascade)
@@ -198,7 +196,7 @@ model Tenant {
   updatedAt DateTime @updatedAt
 
   @@index([objectId])
-  @@index([isAnchor, name])
+  @@index([name])
 }
 
 model Lease {

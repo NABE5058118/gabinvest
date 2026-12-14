@@ -17,12 +17,12 @@ type ObjectItem = {
   id: string;
   title: string;
   type: string;
-  price: number;
-  yieldPercent: number;
+  price?: number | null;
+  dealType?: 'sale' | 'rent';
   location: string;
   city?: string;
-  area: number;
-  roi?: number;
+  area?: number | null;
+  paybackYears?: number | null;
   description?: string;
   offerFileUrl?: string;
   offerFileName?: string;
@@ -168,7 +168,7 @@ export default function AdminObjectsPage() {
             </div>
             {item.city && <div className={styles.itemMeta}>{item.city}</div>}
             <div className={styles.itemMeta}>
-              Площадь: {item.area} м² • Доходность: {item.yieldPercent}%
+              Площадь: {item.area} м²
             </div>
         {item.offerFileName && (
           <div className={styles.itemMeta}>Презентация: {normalizeOfferFileName(item.offerFileName)}</div>

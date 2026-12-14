@@ -102,8 +102,8 @@ npx prisma migrate status
 city: data.city || null,
 monthlyRent: data.monthlyRent || null,
 annualRevenue: data.annualRevenue || null,
-leaseEndDate: data.leaseEndDate || null,
-anchorTenantName: data.anchorTenantName || null,
+leaseEndYear: data.leaseEndYear ?? null,
+priceIndicator: data.priceIndicator || null,
 priceIndicator: data.priceIndicator || null,
 description: data.description || null,
 image: data.image || null,
@@ -189,17 +189,17 @@ image: data.image || null,
 
 `backend/src/utils/cache.ts:5-21`:
 
-- до 500 записей, каждая — полный ответ со всеми `images` и `tenants`;
+- до 500 записей, каждая — полный ответ со всеми `images`;
 - нет ограничения по размеру в байтах;
 - нет дедупликации одновременных запросов (thundering herd);
 - `invalidateCache` нигде не вызывается — изменения в админке не сбрасывают кэш;
-- ключ включает произвольные фильтры, включая `anchorTenant` и `types` без ограничения количества. Атакующий уникальными фильтрами наполняет кэш и грузит БД, а публичный `/api/objects` не имеет rate limit.
+- ключ включает произвольные фильтры, включая `types` без ограничения количества. Атакующий уникальными фильтрами наполняет кэш и грузит БД, а публичный `/api/objects` не имеет rate limit.
 
 Нужно: LRU с byte-budget, TTL, in-flight dedupe, инвалидация после записи, ограничение `types` (например, `.max(20)`), лимит уникальных фильтров и rate limit на публичное API.
 
 ### 5.3. Лишний payload
 
-`objects.ts:98-102` для каталога включает `tenants: true` и полный объект со всеми скалярными полями. Карточке нужны только `id/title/type/price/yield/location/city/area/images[0]`. `offerFileUrl` и `offerFileName` в каталоге не нужны. Это уменьшит ответ и нагрузку на БД/сеть в разы.
+`objects.ts:98-102` для каталога включает `tenants: true` и полный объект со всеми скалярными полями. Карточке нужны только `id/title/type/price/paybackYears/location/city/area/images[0]`. `offerFileUrl` и `offerFileName` в каталоге не нужны. Это уменьшит ответ и нагрузку на БД/сеть в разы.
 
 ### 5.4. PostgreSQL
 
@@ -245,7 +245,7 @@ image: data.image || null,
 
 После выноса файлов и кэша API становится stateless: можно запускать 2–3 реплики backend за nginx upstream. JWT это позволяет, но понадобится общий Redis для rate limit и, желательно, отзыва токенов.
 
-Отдельно по данным: денормализовать `moderationStatus` в `Object` (или материализованное представление), перейти на keyset pagination, добавить `pg_trgm` GIN-индексы для `anchorTenantName`/`Tenant.name`, ограничить глубину страниц.
+Отдельно по данным: денормализовать `moderationStatus` в `Object` (или материализованное представление), перейти на keyset pagination, добавить `pg_trgm` GIN-индекс для `Tenant.name`, ограничить глубину страниц.
 
 ---
 

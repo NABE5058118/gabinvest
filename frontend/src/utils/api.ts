@@ -98,22 +98,6 @@ export function getErrorMessage(err: unknown, fallback: string): string {
   );
 }
 
-export type ObjectType = {
-  id: string;
-  title: string;
-  type: string;
-  price: number;
-  yieldPercent: number;
-  location: string;
-  city?: string;
-  area: number;
-  roi?: number;
-  image?: string;
-  description?: string;
-  createdAt: string;
-  updatedAt: string;
-};
-
 export type CommercialOffer = {
   id: string;
   objectId: string;

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { signAccessToken } from '../src/lib/tokens.js';
+import { invalidateCache } from '../src/utils/cache.js';
 import type { Response } from 'supertest';
 
 vi.mock('../src/utils/telegram', async () => {
@@ -92,6 +93,53 @@ describe('API Integration Tests', () => {
       expect(res.body).toHaveProperty('objects');
       expect(res.body).toHaveProperty('total');
       expect(Array.isArray(res.body.objects)).toBe(true);
+    });
+
+    it('should filter objects by deal type', async () => {
+      const objectType = `deal-type-test-${Date.now()}`;
+      const sale = await prisma.object.create({
+        data: {
+          title: `${objectType} sale`,
+          type: objectType,
+          location: 'Тестовая Location',
+          dealType: 'sale',
+          price: 10_000_000,
+        },
+      });
+      const rent = await prisma.object.create({
+        data: {
+          title: `${objectType} rent`,
+          type: objectType,
+          location: 'Тестовая Location',
+          dealType: 'rent',
+          pricePerSqm: 3_500,
+        },
+      });
+      await prisma.moderation.createMany({
+        data: [
+          { objectId: sale.id, status: 'approved' },
+          { objectId: rent.id, status: 'approved' },
+        ],
+      });
+      invalidateCache('catalog:');
+
+      try {
+        const saleRes = await request(app).get(`/api/objects?types=${encodeURIComponent(objectType)}&dealType=sale`);
+        expect(saleRes.status).toBe(200);
+        expect(saleRes.body.objects.map((o: { id: string }) => o.id)).toEqual([sale.id]);
+
+        const rentRes = await request(app).get(`/api/objects?types=${encodeURIComponent(objectType)}&dealType=rent`);
+        expect(rentRes.status).toBe(200);
+        expect(rentRes.body.objects.map((o: { id: string }) => o.id)).toEqual([rent.id]);
+      } finally {
+        await prisma.object.deleteMany({ where: { id: { in: [sale.id, rent.id] } } });
+        invalidateCache('catalog:');
+      }
+    });
+
+    it('should reject an invalid deal type', async () => {
+      const res = await request(app).get('/api/objects?dealType=lease');
+      expect(res.status).toBe(400);
     });
   });
 
@@ -465,7 +513,7 @@ describe('API Integration Tests', () => {
           title: 'Test Object',
           type: 'Офис',
           price: 1000000,
-          yieldPercent: 10,
+          paybackYears: 10,
           location: 'Test Location',
           area: 500,
         });
@@ -485,7 +533,7 @@ describe('API Integration Tests', () => {
           title: 'Updated Title',
           type: objects[0].type,
           price: objects[0].price,
-          yieldPercent: objects[0].yieldPercent,
+          paybackYears: objects[0].paybackYears,
           location: objects[0].location,
           area: objects[0].area,
         });

@@ -155,13 +155,8 @@ export default function FavoritesPage() {
                     ) : (
                       <span className={styles.price}>Цена по запросу</span>
                     )}
-                    {obj.paybackYears && <span className={styles.yield}>Окупаемость: {obj.paybackYears} лет</span>}
+                    {obj.paybackYears && <span className={styles.payback}>Окупаемость: {obj.paybackYears} лет</span>}
                   </div>
-                  {obj.anchorTenantName && (
-                    <div className={styles.anchorTenant}>
-                      Якорный арендатор: {obj.anchorTenantName}
-                    </div>
-                  )}
                 </div>
               </div>
             ))}

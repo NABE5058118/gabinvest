@@ -27,10 +27,10 @@ const catalogQuerySchema = z.object({
     (v) => (Array.isArray(v) ? v : v === undefined ? undefined : [v]),
     z.array(z.string().max(80)).optional(),
   ),
+  dealType: z.enum(['sale', 'rent']).optional(),
   minPrice: z.coerce.number().finite().int().min(0).max(2_147_483_647).optional(),
   maxPrice: z.coerce.number().finite().int().min(0).max(2_147_483_647).optional(),
   city: z.string().max(120).optional(),
-  anchorTenant: z.string().max(120).optional(),
   minArea: z.coerce.number().finite().min(0).max(1_000_000).optional(),
   maxArea: z.coerce.number().finite().min(0).max(1_000_000).optional(),
   minLandArea: z.coerce.number().finite().min(0).max(1_000_000).optional(),
@@ -59,10 +59,25 @@ router.get('/', async (req: Request, res: Response) => {
     if (q.types && q.types.length > 0) {
       where.type = { in: q.types };
     }
+    if (q.dealType) {
+      where.dealType = q.dealType;
+    }
     if (q.minPrice !== undefined || q.maxPrice !== undefined) {
-      where.price = {};
-      if (q.minPrice !== undefined) where.price.gte = q.minPrice;
-      if (q.maxPrice !== undefined) where.price.lte = q.maxPrice;
+      const priceConditions: any[] = [];
+      if (q.dealType !== 'rent') {
+        const price: Record<string, number> = {};
+        if (q.minPrice !== undefined) price.gte = q.minPrice;
+        if (q.maxPrice !== undefined) price.lte = q.maxPrice;
+        priceConditions.push({ dealType: 'sale', price });
+      }
+      if (q.dealType !== 'sale') {
+        // Rent objects keep their rate in pricePerSqm, price stays null.
+        const pricePerSqm: Record<string, number> = {};
+        if (q.minPrice !== undefined) pricePerSqm.gte = q.minPrice;
+        if (q.maxPrice !== undefined) pricePerSqm.lte = q.maxPrice;
+        priceConditions.push({ dealType: 'rent', pricePerSqm });
+      }
+      where.AND = [...(where.AND ?? []), { OR: priceConditions }];
     }
     if (q.minArea !== undefined || q.maxArea !== undefined) {
       where.area = {};
@@ -75,12 +90,6 @@ router.get('/', async (req: Request, res: Response) => {
       if (q.maxLandArea !== undefined) where.landArea.lte = q.maxLandArea;
     }
     if (q.city) where.city = q.city;
-    if (q.anchorTenant) {
-      where.OR = [
-        { anchorTenantName: { contains: q.anchorTenant, mode: 'insensitive' } },
-        { tenants: { some: { name: { contains: q.anchorTenant, mode: 'insensitive' } } } },
-      ];
-    }
     if (q.leaseEndYearBefore !== undefined || q.leaseEndYearAfter !== undefined) {
       where.leaseEndYear = {};
       if (q.leaseEndYearBefore !== undefined) where.leaseEndYear.lte = q.leaseEndYearBefore;
@@ -115,7 +124,6 @@ router.get('/', async (req: Request, res: Response) => {
             monthlyRent: true,
             annualRevenue: true,
             leaseEndYear: true,
-            anchorTenantName: true,
             priceIndicator: true,
             createdAt: true,
             updatedAt: true,
@@ -123,7 +131,6 @@ router.get('/', async (req: Request, res: Response) => {
             offerFileName: true,
             offerFileType: true,
             images: { orderBy: { sort: 'asc' } },
-            tenants: { select: { id: true, name: true, isAnchor: true, category: true } },
             moderation: { select: { status: true } },
           },
         }),
@@ -164,23 +171,6 @@ router.get('/cities', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/anchor-tenants', async (req: Request, res: Response) => {
-  try {
-    const tenants = await withCache('anchor-tenants:public', 300_000, () => prisma.tenant.findMany({
-      where: { isAnchor: true, object: { moderation: { is: { status: 'approved' } } } },
-      select: { name: true },
-      orderBy: { name: 'asc' },
-      distinct: ['name'],
-    }));
-
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
-    res.json(tenants.map((t) => t.name));
-  } catch (error) {
-    logger.error('Error fetching anchor tenants:', error);
-    res.status(500).json({ error: 'Failed to fetch anchor tenants' });
-  }
-});
-
 router.get('/:id', async (req: Request, res: Response) => {
   try {
     const object = await prisma.object.findFirst({
@@ -205,7 +195,6 @@ router.get('/:id', async (req: Request, res: Response) => {
         monthlyRent: true,
         annualRevenue: true,
         leaseEndYear: true,
-        anchorTenantName: true,
         priceIndicator: true,
         createdAt: true,
         updatedAt: true,

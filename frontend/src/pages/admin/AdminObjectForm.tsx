@@ -24,7 +24,6 @@ type ObjectItem = {
   monthlyRent?: number;
   annualRevenue?: number;
   leaseEndYear?: number | null;
-  anchorTenantName?: string;
   priceIndicator?: string;
   description?: string;
   image?: string;
@@ -54,7 +53,6 @@ export default function AdminObjectForm() {
     monthlyRent: '',
     annualRevenue: '',
     leaseEndYear: '',
-    anchorTenantName: '',
     priceIndicator: '',
     description: '',
   });
@@ -107,7 +105,6 @@ export default function AdminObjectForm() {
             monthlyRent: data.monthlyRent ? String(data.monthlyRent) : '',
             annualRevenue: data.annualRevenue ? String(data.annualRevenue) : '',
             leaseEndYear: data.leaseEndYear ? String(data.leaseEndYear) : '',
-            anchorTenantName: data.anchorTenantName || '',
             priceIndicator: data.priceIndicator || '',
             description: data.description || '',
           });
@@ -200,7 +197,6 @@ export default function AdminObjectForm() {
       monthlyRent: data.monthlyRent ? String(data.monthlyRent) : '',
       annualRevenue: data.annualRevenue ? String(data.annualRevenue) : '',
       leaseEndYear: data.leaseEndYear ? String(data.leaseEndYear) : '',
-      anchorTenantName: data.anchorTenantName || '',
       priceIndicator: data.priceIndicator || '',
       description: data.description || '',
     });
@@ -245,7 +241,6 @@ export default function AdminObjectForm() {
       monthlyRent: form.monthlyRent ? Number(form.monthlyRent) : null,
       annualRevenue: form.annualRevenue ? Number(form.annualRevenue) : null,
       leaseEndYear: form.leaseEndYear ? Number(form.leaseEndYear) : null,
-      anchorTenantName: form.anchorTenantName || null,
       priceIndicator: form.priceIndicator || null,
       description: form.description || null,
       image: existingImages[0]?.url || null,
@@ -612,6 +607,23 @@ export default function AdminObjectForm() {
             value={form.annualRevenue}
             onChange={(e) => setForm({ ...form, annualRevenue: e.target.value })}
           />
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="leaseEndYear">Окончание договора (год)</label>
+          <input
+            id="leaseEndYear"
+            className={styles.input}
+            type="number"
+            min="1900"
+            max="2100"
+            placeholder="Например, 2030"
+            value={form.leaseEndYear}
+            onChange={(e) => setForm({ ...form, leaseEndYear: e.target.value })}
+            aria-invalid={!!fieldErrors.leaseEndYear}
+            aria-describedby={fieldErrors.leaseEndYear ? 'field-error-leaseEndYear' : undefined}
+          />
+          {fieldErrors.leaseEndYear && <div id="field-error-leaseEndYear" className={styles.fieldError}>{fieldErrors.leaseEndYear}</div>}
         </div>
 
         <div className={styles.field}>

@@ -159,7 +159,6 @@ const objectBaseSchema = z.object({
   monthlyRent: z.coerce.number().int().positive().nullable().optional(),
   annualRevenue: z.coerce.number().int().positive().nullable().optional(),
   leaseEndYear: z.coerce.number().int().min(1900).max(2100).nullable().optional(),
-  anchorTenantName: z.string().max(200).nullable().optional(),
   priceIndicator: z.enum(priceIndicatorEnum).nullable().optional(),
   description: z.string().max(5000).nullable().optional(),
   image: z.string().nullable().optional(),
@@ -362,7 +361,6 @@ router.post('/objects', requireAdmin, async (req: Request, res: Response) => {
         monthlyRent: data.monthlyRent ?? null,
         annualRevenue: data.annualRevenue ?? null,
         leaseEndYear: data.leaseEndYear ?? null,
-        anchorTenantName: data.anchorTenantName || null,
         priceIndicator: data.priceIndicator || null,
         description: data.description || null,
         image: data.image || null,
@@ -403,7 +401,6 @@ router.put('/objects/:id', requireAdmin, async (req: Request, res: Response) => 
     if (data.monthlyRent !== undefined) updateData.monthlyRent = data.monthlyRent;
     if (data.annualRevenue !== undefined) updateData.annualRevenue = data.annualRevenue;
     if (data.leaseEndYear !== undefined) updateData.leaseEndYear = data.leaseEndYear;
-    if (data.anchorTenantName !== undefined) updateData.anchorTenantName = data.anchorTenantName;
     if (data.priceIndicator !== undefined) updateData.priceIndicator = data.priceIndicator;
     if (data.description !== undefined) updateData.description = data.description;
     if (data.image !== undefined) updateData.image = data.image;
@@ -822,13 +819,12 @@ router.get('/objects/:id/tenants', requireAdmin, async (req: Request, res: Respo
     router.post('/objects/:id/tenants', requireAdmin, async (req: Request, res: Response) => {
     try {
       const id = String(req.params.id);
-      const { name, isAnchor, category } = req.body;
+      const { name, category } = req.body;
 
       const tenant = await prisma.tenant.create({
         data: {
           objectId: id,
           name,
-          isAnchor: Boolean(isAnchor),
           category: category || null,
         },
       });

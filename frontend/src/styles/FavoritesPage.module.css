@@ -224,18 +224,9 @@
   font-weight: 700;
 }
 
-.yield {
+.payback {
   font-size: 11px;
   color: #666;
-}
-
-.anchorTenant {
-  margin-top: 8px;
-  padding: 8px 12px;
-  background: #f0f4ff;
-  border-radius: 6px;
-  font-size: 13px;
-  color: #333;
 }
 
 .skeletonWrapper {

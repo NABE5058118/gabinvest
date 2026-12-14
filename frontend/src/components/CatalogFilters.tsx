@@ -1,10 +1,13 @@
 import { X } from 'lucide-react';
 import { CITIES, OBJECT_TYPES } from '../data/cities';
+import { DEAL_TYPE_FILTER_OPTIONS } from '@utils/types';
+import type { DealTypeFilter } from '@utils/types';
 
 type SortOption = 'createdAt' | 'price' | 'area' | 'landArea' | 'leaseEndYear';
 
 export type Filters = {
   types: string[];
+  dealType: DealTypeFilter;
   minPrice: string;
   maxPrice: string;
   minArea: string;
@@ -12,7 +15,6 @@ export type Filters = {
   minLandArea: string;
   maxLandArea: string;
   city: string;
-  anchorTenant: string;
   sortBy: SortOption;
   sortOrder: 'asc' | 'desc';
   leaseEndYearBefore: string;
@@ -60,6 +62,23 @@ export default function CatalogFilters({
         </div>
 
         <div className={styles.filterBody}>
+          <div className={styles.filterSection}>
+            <h3 className={styles.filterSectionTitle}>Тип сделки</h3>
+            <div className={styles.checkboxGroup}>
+              {DEAL_TYPE_FILTER_OPTIONS.map((option) => (
+                <label key={option.value || 'all'} className={styles.checkbox}>
+                  <input
+                    type="radio"
+                    name="dealType"
+                    checked={filters.dealType === option.value}
+                    onChange={() => setFilters({ ...filters, dealType: option.value })}
+                  />
+                  <span className={styles.checkboxLabel}>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
           <div className={styles.filterSection}>
             <h3 className={styles.filterSectionTitle}>Вид объекта</h3>
             {filters.types.length > 0 && (
@@ -187,19 +206,6 @@ export default function CatalogFilters({
                 }
               />
             </div>
-          </div>
-
-          <div className={styles.filterSection}>
-            <h3 className={styles.filterSectionTitle}>Якорный арендатор</h3>
-            <input
-              className={styles.filterInput}
-              placeholder="Например, Пятёрочка"
-              type="text"
-              value={filters.anchorTenant}
-              onChange={(e) =>
-                setFilters({ ...filters, anchorTenant: e.target.value })
-              }
-            />
           </div>
 
           <div className={styles.filterSection}>
