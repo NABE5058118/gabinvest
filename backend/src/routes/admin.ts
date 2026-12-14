@@ -278,17 +278,36 @@ router.get('/objects', requireAdmin, async (req: Request, res: Response) => {
     const page = Math.max(1, Math.min(1_000_000, Number.parseInt(String(req.query.page || '1'), 10) || 1));
     const limit = Math.max(1, Math.min(50, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
     const statusParam = String(req.query.status || '');
+    const q = String(req.query.q || '').trim().slice(0, 200);
+    const sort = String(req.query.sort || 'createdAt_desc');
     const where: any = {};
     if (statusParam && moderationStatusEnum.includes(statusParam as ModerationStatus)) {
       where.moderation = { is: { status: statusParam as ModerationStatus } };
     }
+    if (q) {
+      where.OR = [
+        { title: { contains: q, mode: 'insensitive' } },
+        { location: { contains: q, mode: 'insensitive' } },
+        { city: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+    const orderBy: any = (() => {
+      switch (sort) {
+        case 'createdAt_asc': return { createdAt: 'asc' };
+        case 'title_asc': return { title: 'asc' };
+        case 'price_asc': return { price: 'asc' };
+        case 'price_desc': return { price: 'desc' };
+        case 'createdAt_desc':
+        default: return { createdAt: 'desc' };
+      }
+    })();
 
     const [objects, total] = await Promise.all([
       prisma.object.findMany({
         where,
         skip: (page - 1) * limit,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy,
         include: {
           images: { select: { id: true, url: true, sort: true } },
           moderation: { select: { id: true, status: true } },
@@ -1271,8 +1290,21 @@ router.get('/moderation/queue', requireAdmin, async (req: Request, res: Response
     }
     const page = Math.max(1, Math.min(1_000_000, Number.parseInt(String(req.query.page || '1'), 10) || 1));
     const limit = Math.max(1, Math.min(50, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
+    const q = String(req.query.q || '').trim().slice(0, 200);
+    const sort = String(req.query.sort || 'createdAt_desc');
     const where: any = {};
     if (statusParam !== 'all') where.status = statusParam as ModerationStatus;
+    if (q) {
+      where.object = {
+        is: {
+          OR: [
+            { title: { contains: q, mode: 'insensitive' } },
+            { location: { contains: q, mode: 'insensitive' } },
+          ],
+        },
+      };
+    }
+    const orderBy: any = sort === 'createdAt_asc' ? { createdAt: 'asc' } : { createdAt: 'desc' };
     const [moderations, total] = await Promise.all([
       prisma.moderation.findMany({
         where,
@@ -1283,7 +1315,7 @@ router.get('/moderation/queue', requireAdmin, async (req: Request, res: Response
             select: { id: true, title: true, type: true, price: true, location: true },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
       }),
       prisma.moderation.count({ where }),
     ]);
@@ -1302,16 +1334,35 @@ router.get('/cases', requireAdmin, async (req: Request, res: Response) => {
     const page = Math.max(1, Math.min(1_000_000, Number.parseInt(String(req.query.page || '1'), 10) || 1));
     const limit = Math.max(1, Math.min(50, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
     const statusParam = String(req.query.status || '');
+    const q = String(req.query.q || '').trim().slice(0, 200);
+    const sort = String(req.query.sort || 'createdAt_desc');
     const where: any = {};
     if (statusParam && caseStatusEnum.includes(statusParam as CaseStatus)) {
       where.status = statusParam as CaseStatus;
     }
+    if (q) {
+      where.OR = [
+        { title: { contains: q, mode: 'insensitive' } },
+        { location: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+    const orderBy: any = (() => {
+      switch (sort) {
+        case 'createdAt_asc': return { createdAt: 'asc' };
+        case 'title_asc': return { title: 'asc' };
+        case 'price_asc': return { price: 'asc' };
+        case 'price_desc': return { price: 'desc' };
+        case 'createdAt_desc':
+        default: return { createdAt: 'desc' };
+      }
+    })();
     const [cases, total] = await Promise.all([
       prisma.case.findMany({
         where,
         skip: (page - 1) * limit,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy,
         include: {
           images: { select: { id: true, url: true, sort: true }, orderBy: { sort: 'asc' } },
         },

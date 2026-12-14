@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { sendTelegramMessage } from '../utils/telegram.js';
 import { z } from 'zod';
@@ -97,16 +98,124 @@ function pagination(req: Request) {
   };
 }
 
+const LEAD_SORTS = new Set([
+  'createdAt_desc',
+  'createdAt_asc',
+  'name_asc',
+  'name_desc',
+  'status_asc',
+  'object_asc',
+]);
+
+const LEAD_STATUS_VALUES = ['new', 'in_progress', 'done', 'cancelled'] as const;
+
+function leadFiltersSql(q: string, status: string): Prisma.Sql {
+  const parts: Prisma.Sql[] = [];
+  if (q) {
+    const like = `%${q}%`;
+    parts.push(Prisma.sql`(l.name ILIKE ${like} OR l.phone ILIKE ${like} OR o.title ILIKE ${like})`);
+  }
+  if (status) {
+    parts.push(Prisma.sql`l.status = ${status}`);
+  }
+  return parts.length ? Prisma.sql`AND ${Prisma.join(parts, ' AND ')}` : Prisma.empty;
+}
+
+/**
+ * Status order is a business order (new -> in progress -> done -> cancelled),
+ * not alphabetical, so it cannot be expressed with Prisma orderBy.
+ */
+async function statusSortedAdminLeads(q: string, status: string, page: number, limit: number) {
+  const search = leadFiltersSql(q, status);
+  const offset = (page - 1) * limit;
+  const [rows, countRows] = await Promise.all([
+    prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT l.id
+      FROM "Lead" l
+      LEFT JOIN "Object" o ON o.id = l."objectId"
+      WHERE 1=1 ${search}
+      ORDER BY CASE l.status
+        WHEN 'new' THEN 0
+        WHEN 'in_progress' THEN 1
+        WHEN 'done' THEN 2
+        WHEN 'cancelled' THEN 3
+        ELSE 4
+      END ASC, l."createdAt" DESC, l.id ASC
+      LIMIT ${limit} OFFSET ${offset}
+    `),
+    prisma.$queryRaw<Array<{ count: number }>>(Prisma.sql`
+      SELECT COUNT(*)::int AS count
+      FROM "Lead" l
+      LEFT JOIN "Object" o ON o.id = l."objectId"
+      WHERE 1=1 ${search}
+    `),
+  ]);
+  return {
+    ids: rows.map((row) => row.id),
+    total: Number(countRows[0]?.count ?? 0),
+  };
+}
+
 router.get('/', requireAdmin, async (req: Request, res: Response) => {
   try {
     const { page, limit } = pagination(req);
-    const leads = await prisma.lead.findMany({
-      skip: (page - 1) * limit,
-      take: limit,
-      include: { object: { select: { id: true, title: true, location: true, price: true } } },
-      orderBy: { createdAt: 'desc' },
-    });
-    logger.info('Fetched admin leads page', { count: leads.length, page });
+    const q = String(req.query.q || '').trim().slice(0, 200);
+    const requestedStatus = String(req.query.status || '');
+    const status = (LEAD_STATUS_VALUES as readonly string[]).includes(requestedStatus)
+      ? requestedStatus
+      : '';
+    const requestedSort = String(req.query.sort || 'createdAt_desc');
+    const sort = LEAD_SORTS.has(requestedSort) ? requestedSort : 'createdAt_desc';
+    const include = {
+      object: { select: { id: true, title: true, location: true, price: true } },
+    };
+
+    if (sort === 'status_asc') {
+      const { ids, total } = await statusSortedAdminLeads(q, status, page, limit);
+      const leads = ids.length
+        ? await prisma.lead.findMany({ where: { id: { in: ids } }, include })
+        : [];
+      const byId = new Map(leads.map((lead) => [lead.id, lead]));
+      const ordered = ids
+        .map((id) => byId.get(id))
+        .filter((lead) => lead !== undefined);
+      res.setHeader('X-Total-Count', String(total));
+      logger.info('Fetched admin leads page', { count: ordered.length, page, sort, search: Boolean(q), status });
+      return res.json(ordered);
+    }
+
+    const where: any = {};
+    if (status) where.status = status;
+    if (q) {
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q, mode: 'insensitive' } },
+        { object: { is: { title: { contains: q, mode: 'insensitive' } } } },
+      ];
+    }
+    const orderBy: any = (() => {
+      switch (sort) {
+        case 'createdAt_asc': return [{ createdAt: 'asc' }];
+        case 'name_asc': return [{ name: 'asc' }, { createdAt: 'desc' }];
+        case 'name_desc': return [{ name: 'desc' }, { createdAt: 'desc' }];
+        case 'object_asc': return [{ object: { title: 'asc' } }, { createdAt: 'desc' }];
+        case 'createdAt_desc':
+        default: return [{ createdAt: 'desc' }];
+      }
+    })();
+
+    const [leads, total] = await Promise.all([
+      prisma.lead.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        include,
+        orderBy,
+      }),
+      prisma.lead.count({ where }),
+    ]);
+    res.setHeader('X-Total-Count', String(total));
+    logger.info('Fetched admin leads page', { count: leads.length, page, sort, search: Boolean(q), status });
     res.json(leads);
   } catch (error) {
     logger.error('Error fetching leads:', error);

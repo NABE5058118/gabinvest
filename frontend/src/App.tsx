@@ -16,7 +16,6 @@ const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage'));
 const AdminObjectsPage = lazy(() => import('./pages/admin/AdminObjectsPage'));
 const AdminObjectForm = lazy(() => import('./pages/admin/AdminObjectForm'));
 const AdminOfferUpload = lazy(() => import('./pages/admin/AdminOfferUpload'));
-const ModerationQueuePage = lazy(() => import('./pages/admin/ModerationQueuePage'));
 const AdminCasesPage = lazy(() => import('./pages/admin/AdminCasesPage'));
 const AdminCaseForm = lazy(() => import('./pages/admin/AdminCaseForm'));
 const LeadsPage = lazy(() => import('./pages/LeadsPage'));
@@ -64,7 +63,6 @@ export default function App() {
               <Route path="/admin" element={<AdminRoute><Layout /></AdminRoute>}>
                 <Route path="object" element={<AdminObjectsPage />} />
                 <Route path="leads" element={<LeadsPage />} />
-                <Route path="moderation" element={<ModerationQueuePage />} />
                 <Route path="objects/new" element={<AdminObjectForm />} />
                 <Route path="objects/:id" element={<AdminObjectForm />} />
                 <Route path="objects/:id/offer" element={<AdminOfferUpload />} />

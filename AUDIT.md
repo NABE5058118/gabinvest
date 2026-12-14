@@ -255,7 +255,7 @@ image: data.image || null,
 - **Нет мониторинга и алертинга.** Healthcheck Docker не заменяет внешний uptime; `/health` через nginx даёт ложный 200 (SPA). Нет метрик, трейсинга, Sentry.
 - **Нет CI/CD.** Деплой — `git pull` + сборка на проде, без тестов, тегов образов и rollback. Нужен pipeline: lint → test → build → migrate (с бэкапом) → deploy.
 - **Тесты опасны для данных.** `backend/tests/api.test.ts:430-440` удаляет реальный approved-объект, тесты требуют живую БД. Запуск `npm test` против прод-базы уничтожит данные. Нужна отдельная тестовая БД и guard по имени БД.
-- **Lint frontend не проходит:** 4 ошибки `react-hooks/set-state-in-effect` в `LeadFormPage`, `ObjectPage`, `OfferPage`, `ModerationQueuePage` + 1 warning. Это расходится с записью в `AGENTS.MD` о «всех зелёных тестах».
+- **Lint frontend не проходит:** 3 ошибки `react-hooks/set-state-in-effect` в `LeadFormPage`, `ObjectPage`, `OfferPage` + 1 warning. Это расходится с записью в `AGENTS.MD` о «всех зелёных тестах».
 - **Docker-образы не запинены** (`node:24-slim`, `postgres:17-alpine`, `python:3.12-slim`, `nginx:alpine`). Нет сканирования, SBOM, подписи. В runtime backend копируются devDependencies (`tsx`, `vitest`, `typescript`, `prisma` CLI) — лишняя поверхность атаки и размер.
 - **Нет `cap_drop`, `read_only`, `no-new-privileges`**, frontend nginx работает от root.
 - **Certbot не входит в compose**; сертификаты монтируются из `/etc/letsencrypt`, продление — вручную. Риск истечения. Домен захардкожен в `nginx.conf`.

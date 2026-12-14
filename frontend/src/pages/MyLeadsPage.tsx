@@ -6,6 +6,7 @@ import { getLeadClientId } from '@utils/types';
 import { LEAD_STATUSES } from '@utils/status';
 import ErrorState from '@components/ErrorState';
 import Header from '@components/Header';
+import ConfirmModal from '@components/ConfirmModal';
 import StatusBadge from '@components/StatusBadge';
 import { Lead } from '@utils/types';
 import styles from '@styles/MyLeadsPage.module.css';
@@ -22,6 +23,8 @@ export default function MyLeadsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState('createdAt_desc');
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const navigate = useNavigate();
 
   const fetchLeads = async () => {
@@ -52,8 +55,11 @@ export default function MyLeadsPage() {
 
   const clientId = getLeadClientId();
 
-  const handleDelete = async (leadId: string) => {
-    if (!confirm('Удалить заявку?')) return;
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const leadId = deleteTarget;
+    setDeleteTarget(null);
+    setDeleteLoading(true);
     try {
       await api.delete(`/api/leads/my/${leadId}`, {
         headers: { 'x-client-id': clientId },
@@ -61,6 +67,8 @@ export default function MyLeadsPage() {
       setLeads((prev) => prev.filter((l) => l.id !== leadId));
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Не удалось удалить заявку'));
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -141,7 +149,7 @@ export default function MyLeadsPage() {
                   <StatusBadge status={lead.status} variant="lead" />
                   <button
                     className={styles.deleteBtn}
-                    onClick={() => handleDelete(lead.id)}
+                    onClick={() => setDeleteTarget(lead.id)}
                     aria-label="Удалить заявку"
                   >
                     <Trash2 size={18} strokeWidth={2} />
@@ -162,6 +170,15 @@ export default function MyLeadsPage() {
           ))}
         </div>
       </div>
+
+      <ConfirmModal
+        open={!!deleteTarget}
+        message="Вы действительно хотите удалить заявку? Это действие нельзя отменить."
+        confirmLabel="Удалить"
+        loading={deleteLoading}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

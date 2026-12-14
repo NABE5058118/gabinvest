@@ -23,7 +23,15 @@
   border-radius: 9px;
   background: #fff;
   color: #000;
-  margin-left: auto;
+  max-width: 100%;
+}
+
+.toolbar {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  align-items: center;
 }
 
 .content {

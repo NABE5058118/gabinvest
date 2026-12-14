@@ -1,15 +1,23 @@
-import { useState, useEffect } from 'react';
-import { Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { FileText, Search, Trash2 } from 'lucide-react';
 import { adminApi, getErrorMessage } from '@utils/adminApi';
 import { Lead } from '@utils/types';
-import { LEAD_STATUSES } from '@utils/status';
+import { useListQuery } from '@hooks/useListQuery';
+import { useDebouncedSearchParam } from '@hooks/useDebouncedSearchParam';
 import ErrorState from '@components/ErrorState';
 import Header from '@components/Header';
+import ConfirmModal from '@components/ConfirmModal';
 import StatusBadge from '@components/StatusBadge';
+import StatusFilter from '@components/StatusFilter';
+import SearchInput from '@components/SearchInput';
+import Toast, { type ToastMessage } from '@components/Toast';
+import EmptyState from '@components/EmptyState';
+import ListSkeleton from '@components/ListSkeleton';
 import Pagination from '@components/Pagination';
 import styles from '@styles/LeadsPage.module.css';
 
 const PAGE_SIZE = 12;
+const DEFAULT_SORT = 'createdAt_desc';
 
 const SORT_OPTIONS = [
   { value: 'createdAt_desc', label: 'Дата создания (сначала новые)' },
@@ -24,84 +32,112 @@ export default function LeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState('createdAt_desc');
-  const [page, setPage] = useState(1);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const fetchLeads = async () => {
-    try {
-      setLoading(true);
-      const all: Lead[] = [];
-      for (let page = 1; page <= 10000; page += 1) {
-        const { data } = await adminApi.get('/api/leads', { params: { page, limit: 50 } });
-        all.push(...data);
-        if (data.length < 50) break;
+  const {
+    page,
+    q,
+    status: statusFilter,
+    sort,
+    setParams,
+  } = useListQuery({ sort: DEFAULT_SORT });
+  const setSearchParam = useCallback(
+    (value: string) => setParams({ q: value || null, page: null }),
+    [setParams]
+  );
+  const search = useDebouncedSearchParam(q, setSearchParam);
+
+  const [total, setTotal] = useState(0);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const fetchLeads = useCallback(
+    async (targetPage: number) => {
+      try {
+        setLoading(true);
+        setError(null);
+        const { data, headers } = await adminApi.get('/api/leads', {
+          params: {
+            page: targetPage,
+            limit: PAGE_SIZE,
+            sort,
+            ...(statusFilter ? { status: statusFilter } : {}),
+            ...(q ? { q } : {}),
+          },
+        });
+        const totalFromHeader = Number(headers['x-total-count']);
+        const nextTotal = Number.isFinite(totalFromHeader) ? totalFromHeader : data.length;
+        setLeads(data);
+        setTotal(nextTotal);
+        if (data.length === 0 && targetPage > 1 && nextTotal > 0) {
+          setParams({ page: targetPage - 1 });
+        }
+      } catch (err: unknown) {
+        setError(getErrorMessage(err, 'Ошибка загрузки'));
+      } finally {
+        setLoading(false);
       }
-      setLeads(all);
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Ошибка загрузки'));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [q, sort, statusFilter, setParams]
+  );
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchLeads();
-  }, []);
+    void fetchLeads(page);
+  }, [fetchLeads, page]);
+
+  const handleStatusFilterChange = (value: string) => {
+    setParams({ status: value || null, page: null });
+  };
+
+  const handleSortChange = (value: string) => {
+    setParams({ sort: value === DEFAULT_SORT ? null : value, page: null });
+  };
+
+  const resetFilters = () => {
+    search.clear();
+    setParams({ status: null, sort: null, page: null });
+  };
 
   const handleStatusChange = async (leadId: string, status: string) => {
     try {
       await adminApi.patch(`/api/leads/${leadId}/status`, { status });
-      setLeads(leads.map((l) => (l.id === leadId ? { ...l, status } : l)));
+      setToast({ type: 'success', message: 'Статус заявки обновлён' });
+      setLeads((prev) => prev.map((lead) => (lead.id === leadId ? { ...lead, status } : lead)));
+      if (statusFilter && status !== statusFilter) {
+        await fetchLeads(page);
+      }
     } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Не удалось сменить статус'));
+      setToast({
+        type: 'error',
+        message: getErrorMessage(err, 'Не удалось сменить статус'),
+      });
     }
   };
 
-  const handleDelete = async (leadId: string) => {
-    if (!confirm('Удалить заявку?')) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const leadId = deleteTarget;
+    setDeleteTarget(null);
+    setDeleteLoading(true);
     try {
       await adminApi.delete(`/api/leads/${leadId}`);
-      setLeads(leads.filter((l) => l.id !== leadId));
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Не удалось удалить заявку'));
-    }
-  };
-
-  const statusOrder = LEAD_STATUSES.map((o) => o.value);
-  const statusRank = (status: string) => {
-    const rank = statusOrder.indexOf(status);
-    return rank === -1 ? statusOrder.length : rank;
-  };
-
-  const sortedLeads = [...leads].sort((a, b) => {
-    switch (sort) {
-      case 'createdAt_asc':
-        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-      case 'name_asc':
-        return (a.name || '').localeCompare(b.name || '');
-      case 'name_desc':
-        return (b.name || '').localeCompare(a.name || '');
-      case 'status_asc': {
-        const ra = statusRank(a.status);
-        const rb = statusRank(b.status);
-        if (ra !== rb) return ra - rb;
-        return (a.status || '').localeCompare(b.status || '');
+      setToast({ type: 'success', message: 'Заявка удалена' });
+      if (leads.length <= 1 && page > 1) {
+        setParams({ page: page - 1 });
+      } else {
+        await fetchLeads(page);
       }
-      case 'object_asc':
-        return (a.object?.title || '').localeCompare(b.object?.title || '');
-      case 'createdAt_desc':
-      default:
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    } catch (err: unknown) {
+      setToast({
+        type: 'error',
+        message: getErrorMessage(err, 'Не удалось удалить заявку'),
+      });
+    } finally {
+      setDeleteLoading(false);
     }
-  });
-
-  const totalPages = Math.max(1, Math.ceil(sortedLeads.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pagedLeads = sortedLeads.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE
-  );
+  };
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -114,31 +150,67 @@ export default function LeadsPage() {
     });
   };
 
+  const hasFilters = Boolean(q || statusFilter || sort !== DEFAULT_SORT);
+
   return (
     <div className={styles.page}>
-      <Header title="Заявки">
-        <select
-          className={styles.sortSelect}
-          value={sort}
-          onChange={(e) => {
-            setSort(e.target.value);
-            setPage(1);
-          }}
-        >
-          {SORT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
-      </Header>
+      <Header title="Заявки" />
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
 
       <div className={styles.content}>
-        {loading && <div className={styles.empty}>Загрузка...</div>}
-        {error && <ErrorState title="Ошибка" description={error} onRetry={fetchLeads} />}
-        {!loading && !error && leads.length === 0 && (
-          <div className={styles.empty}>Нет заявок</div>
+        <div className={styles.toolbar}>
+          <SearchInput
+            value={search.value}
+            onChange={search.onChange}
+            onClear={search.clear}
+            placeholder="Имя, телефон или объект"
+            ariaLabel="Поиск заявок"
+          />
+          <StatusFilter
+            variant="lead"
+            value={statusFilter}
+            onChange={handleStatusFilterChange}
+          />
+          <select
+            className={styles.sortSelect}
+            value={sort}
+            onChange={(e) => handleSortChange(e.target.value)}
+            aria-label="Сортировка заявок"
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+
+        {loading && <ListSkeleton count={4} />}
+        {error && (
+          <ErrorState
+            title="Не удалось загрузить заявки"
+            description={error}
+            onRetry={() => fetchLeads(page)}
+          />
         )}
+        {!loading && !error && leads.length === 0 && (
+          hasFilters ? (
+            <EmptyState
+              title="Ничего не найдено"
+              description="Измените поисковый запрос или сбросьте фильтры."
+              icon={<Search size={28} strokeWidth={1.6} />}
+              action={<button type="button" onClick={resetFilters}>Сбросить фильтры</button>}
+            />
+          ) : (
+            <EmptyState
+              title="Пока нет заявок"
+              description="Заявки появятся здесь, как только клиенты отправят их из каталога."
+              icon={<FileText size={28} strokeWidth={1.6} />}
+            />
+          )
+        )}
+
         <div className={styles.list}>
-          {pagedLeads.map((lead) => (
+          {!loading && !error && leads.map((lead) => (
             <div key={lead.id} className={styles.item}>
               <div className={styles.itemHeader}>
                 <div className={styles.itemTitle}>
@@ -152,7 +224,7 @@ export default function LeadsPage() {
                   />
                   <button
                     className={styles.deleteBtn}
-                    onClick={() => handleDelete(lead.id)}
+                    onClick={() => setDeleteTarget(lead.id)}
                     aria-label="Удалить заявку"
                   >
                     <Trash2 size={18} strokeWidth={2} />
@@ -170,13 +242,25 @@ export default function LeadsPage() {
           ))}
         </div>
 
-        <Pagination
-          page={currentPage}
-          totalPages={totalPages}
-          total={sortedLeads.length}
-          onChange={setPage}
-        />
+        {!loading && !error && (
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            disabled={loading}
+            onChange={(nextPage) => setParams({ page: nextPage > 1 ? nextPage : null })}
+          />
+        )}
       </div>
+
+      <ConfirmModal
+        open={!!deleteTarget}
+        message="Вы действительно хотите удалить заявку? Это действие нельзя отменить."
+        confirmLabel="Удалить"
+        loading={deleteLoading}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
