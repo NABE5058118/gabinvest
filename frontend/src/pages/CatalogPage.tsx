@@ -49,6 +49,8 @@ export default function CatalogPage() {
     'Склад': 'Склад',
     'Гостиница': 'Гостиница',
     'Помещение свободного назначения': 'Помещение свободного назначения',
+    'Готовый бизнес': 'Готовый бизнес',
+    'Производство': 'Производство',
   };
 
   const priceIndicatorLabels: Record<string, { label: string; icon: typeof TrendingUp }> = {

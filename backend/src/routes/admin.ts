@@ -110,7 +110,7 @@ async function syncObjectMainImage(objectId: string): Promise<void> {
 
 declare global { namespace Express { interface Request { adminActor?: string } } }
 
-const objectTypeEnum = ['ГАБ', 'Торговый центр', 'Земельный участок', 'Офис', 'Склад', 'Гостиница', 'Помещение свободного назначения'] as const;
+const objectTypeEnum = ['ГАБ', 'Торговый центр', 'Земельный участок', 'Офис', 'Склад', 'Гостиница', 'Помещение свободного назначения', 'Готовый бизнес', 'Производство'] as const;
 type ObjectType = typeof objectTypeEnum[number];
 
 const priceIndicatorEnum = ['below_market', 'market', 'above_market'] as const;
