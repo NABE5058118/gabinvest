@@ -112,8 +112,8 @@ export default function AdminObjectsPage() {
   };
 
   const resetFilters = () => {
-    search.clear();
-    setParams({ status: null, sort: null, page: null });
+    search.resetInput();
+    setParams({ q: null, status: null, sort: null, page: null });
   };
 
   const requestDelete = (id: string) => {

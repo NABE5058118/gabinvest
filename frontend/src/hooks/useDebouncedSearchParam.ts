@@ -51,14 +51,18 @@ export function useDebouncedSearchParam(
     [cancelPending, delay]
   );
 
-  const clear = useCallback(() => {
+  const resetInput = useCallback(() => {
     cancelPending();
     setValue('');
-    paramRef.current = '';
-    setParamRef.current('');
   }, [cancelPending]);
 
-  return { value, onChange, clear };
+  const clear = useCallback(() => {
+    resetInput();
+    paramRef.current = '';
+    setParamRef.current('');
+  }, [resetInput]);
+
+  return { value, onChange, clear, resetInput };
 }
 
 export default useDebouncedSearchParam;

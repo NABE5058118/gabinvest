@@ -96,8 +96,8 @@ export default function LeadsPage() {
   };
 
   const resetFilters = () => {
-    search.clear();
-    setParams({ status: null, sort: null, page: null });
+    search.resetInput();
+    setParams({ q: null, status: null, sort: null, page: null });
   };
 
   const handleStatusChange = async (leadId: string, status: string) => {
