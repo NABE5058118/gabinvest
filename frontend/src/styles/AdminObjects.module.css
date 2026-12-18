@@ -123,6 +123,19 @@
   margin-bottom: 12px;
 }
 
+.priceGroup {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.oldPrice {
+  color: #8a8f98;
+  text-decoration: line-through;
+  white-space: nowrap;
+}
+
 .itemActions {
   display: flex;
   gap: 8px;

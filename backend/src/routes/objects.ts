@@ -113,9 +113,13 @@ router.get('/', async (req: Request, res: Response) => {
             dealType: true,
             type: true,
             price: true,
+            oldPrice: true,
             priceLabel: true,
+            oldPriceLabel: true,
             pricePerSqm: true,
+            oldPricePerSqm: true,
             pricePerSqmMin: true,
+            oldPricePerSqmMin: true,
             location: true,
             city: true,
             area: true,
@@ -150,7 +154,7 @@ router.get('/', async (req: Request, res: Response) => {
       };
     });
 
-    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=30');
+    res.set('Cache-Control', 'no-cache');
     res.json(payload);
   } catch (error) {
     logger.error('Error fetching objects:', error);
@@ -185,9 +189,13 @@ router.get('/:id', async (req: Request, res: Response) => {
         dealType: true,
         type: true,
         price: true,
+        oldPrice: true,
         priceLabel: true,
+        oldPriceLabel: true,
         pricePerSqm: true,
+        oldPricePerSqm: true,
         pricePerSqmMin: true,
+        oldPricePerSqmMin: true,
         location: true,
         city: true,
         area: true,
@@ -216,7 +224,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Object not found' });
     }
 
-    res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=30');
+    res.set('Cache-Control', 'no-store');
     res.json(object);
   } catch (error) {
     logger.error('Error fetching object:', error);

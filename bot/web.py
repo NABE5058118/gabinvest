@@ -16,6 +16,7 @@ from config import (
 from handlers import (
     handle_lead_notify,
     handle_object_notify,
+    handle_price_notify,
     handle_status_notify,
 )
 from security import webhook_guard
@@ -26,6 +27,7 @@ def build_web_app() -> web.Application:
     app.router.add_post("/webhook/lead-notify", handle_lead_notify)
     app.router.add_post("/webhook/notify-status", handle_status_notify)
     app.router.add_post("/webhook/object-notify", handle_object_notify)
+    app.router.add_post("/webhook/price-notify", handle_price_notify)
     return app
 
 

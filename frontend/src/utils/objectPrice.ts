@@ -1,9 +1,13 @@
 export type ObjectPriceFields = {
   dealType?: 'sale' | 'rent' | string | null;
   price?: number | null;
+  oldPrice?: number | null;
   priceLabel?: string | null;
+  oldPriceLabel?: string | null;
   pricePerSqm?: number | null;
+  oldPricePerSqm?: number | null;
   pricePerSqmMin?: number | null;
+  oldPricePerSqmMin?: number | null;
 };
 
 /**
@@ -31,6 +35,33 @@ export function getObjectPriceLabel(object: ObjectPriceFields): string {
   }
 
   return 'Цена по запросу';
+}
+
+/**
+ * Previous price label stored when the price was changed.
+ * Returns null when there is no previous price to show.
+ */
+export function getObjectOldPriceLabel(object: ObjectPriceFields): string | null {
+  if (object.oldPriceLabel && object.oldPriceLabel.trim() !== '') {
+    return object.oldPriceLabel;
+  }
+
+  if (object.dealType === 'rent') {
+    if (object.oldPricePerSqmMin !== null && object.oldPricePerSqmMin !== undefined
+      && object.oldPricePerSqm !== null && object.oldPricePerSqm !== undefined) {
+      return `от ${object.oldPricePerSqmMin.toLocaleString('ru-RU')} ₽/м²`;
+    }
+    if (object.oldPricePerSqm !== null && object.oldPricePerSqm !== undefined) {
+      return `${object.oldPricePerSqm.toLocaleString('ru-RU')} ₽/м²`;
+    }
+    return null;
+  }
+
+  if (object.oldPrice !== null && object.oldPrice !== undefined) {
+    return `${object.oldPrice.toLocaleString('ru-RU')} ₽`;
+  }
+
+  return null;
 }
 
 export function getDealTypeLabel(dealType?: string | null): string {

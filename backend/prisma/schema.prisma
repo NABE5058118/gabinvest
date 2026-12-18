@@ -103,9 +103,13 @@ model Object {
   dealType        DealType    @default(sale)
   type            String
   price           Int?
+  oldPrice        Int?
   priceLabel      String?
+  oldPriceLabel   String?
   pricePerSqm     Int?
+  oldPricePerSqm  Int?
   pricePerSqmMin  Int?
+  oldPricePerSqmMin Int?
   location        String
   city            String?
   area            Float?

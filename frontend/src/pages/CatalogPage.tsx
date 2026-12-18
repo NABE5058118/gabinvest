@@ -4,6 +4,7 @@ import { Heart, MapPin, BuildingComplex, TrendingUp, TrendingDown, Minus } from 
 import { useFavorites } from '@context/FavoritesContext';
 import { useObjects } from '@utils/useObjects';
 import { DEAL_TYPE_FILTER_OPTIONS } from '@utils/types';
+import { getObjectOldPriceLabel, getObjectPriceLabel } from '@utils/objectPrice';
 import CatalogHeader from '@components/CatalogHeader';
 import CatalogFilters, { type Filters } from '@components/CatalogFilters';
 import ErrorState from '@components/ErrorState';
@@ -202,21 +203,21 @@ export default function CatalogPage() {
                   {obj.location}
                 </p>
                 <div className={styles.cardFooter}>
-                  {obj.priceLabel ? (
-                    <span className={styles.price}>{obj.priceLabel}</span>
-                  ) : obj.dealType === 'rent' ? (
-                    obj.pricePerSqmMin !== undefined && obj.pricePerSqmMin !== null && obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
-                      <span className={styles.price}>от {obj.pricePerSqmMin.toLocaleString('ru-RU')} ₽/м²</span>
-                    ) : obj.pricePerSqm !== undefined && obj.pricePerSqm !== null ? (
-                      <span className={styles.price}>{obj.pricePerSqm.toLocaleString('ru-RU')} ₽/м²</span>
-                    ) : (
-                      <span className={styles.price}>Цена по запросу</span>
-                    )
-                  ) : obj.price !== undefined && obj.price !== null ? (
-                    <span className={styles.price}>{obj.price.toLocaleString('ru-RU')} ₽</span>
-                  ) : (
-                    <span className={styles.price}>Цена по запросу</span>
-                  )}
+                  {(() => {
+                    const currentPrice = getObjectPriceLabel(obj);
+                    const oldPrice = getObjectOldPriceLabel(obj);
+                    const showOldPrice = Boolean(oldPrice && oldPrice !== currentPrice);
+                    return (
+                      <span className={styles.priceGroup}>
+                        {showOldPrice && (
+                          <span className={styles.oldPrice} aria-label={`Старая цена: ${oldPrice}`}>
+                            {oldPrice}
+                          </span>
+                        )}
+                        <span className={styles.price}>{currentPrice}</span>
+                      </span>
+                    );
+                  })()}
                   {obj.paybackYears && <span className={styles.payback}>Окупаемость: {obj.paybackYears} лет</span>}
                 </div>
               </div>

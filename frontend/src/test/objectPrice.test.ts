@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getDealTypeLabel, getObjectPriceLabel } from '../utils/objectPrice';
+import { getDealTypeLabel, getObjectOldPriceLabel, getObjectPriceLabel } from '../utils/objectPrice';
 
 const ruNumber = (value: number) => value.toLocaleString('ru-RU');
 
@@ -45,6 +45,43 @@ describe('getObjectPriceLabel', () => {
   it('falls back to a request price when there is no value', () => {
     expect(getObjectPriceLabel({ dealType: 'rent' })).toBe('Цена по запросу');
     expect(getObjectPriceLabel({ dealType: 'sale', price: null })).toBe('Цена по запросу');
+  });
+});
+
+describe('getObjectOldPriceLabel', () => {
+  it('formats a previous sale price', () => {
+    expect(
+      getObjectOldPriceLabel({
+        dealType: 'sale',
+        price: 9_000_000,
+        oldPrice: 10_000_000,
+      })
+    ).toBe(`${ruNumber(10000000)} ₽`);
+  });
+
+  it('formats a previous rent price range per square meter', () => {
+    expect(
+      getObjectOldPriceLabel({
+        dealType: 'rent',
+        oldPricePerSqmMin: 900,
+        oldPricePerSqm: 1200,
+      })
+    ).toBe(`от ${ruNumber(900)} ₽/м²`);
+  });
+
+  it('prefers a previous price label', () => {
+    expect(
+      getObjectOldPriceLabel({
+        dealType: 'sale',
+        oldPrice: 100,
+        oldPriceLabel: 'Договорная',
+      })
+    ).toBe('Договорная');
+  });
+
+  it('returns null when there was no previous price', () => {
+    expect(getObjectOldPriceLabel({ dealType: 'sale', price: 100 })).toBeNull();
+    expect(getObjectOldPriceLabel({ dealType: 'rent' })).toBeNull();
   });
 });
 

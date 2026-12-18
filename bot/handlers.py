@@ -51,6 +51,27 @@ def _format_price(obj: dict) -> str:
     return "Цена по запросу"
 
 
+def _old_price_snapshot(data: dict, obj: dict) -> dict:
+    """Собрать снимок прежней цены из payload вебхука (fallback — old* поля БД)."""
+    def pick(payload_key: str, object_key: str):
+        if payload_key in data:
+            return data.get(payload_key)
+        return obj.get(object_key)
+
+    return {
+        "dealType": (
+            data.get("oldDealType")
+            or obj.get("dealType")
+            or data.get("dealType")
+            or "sale"
+        ),
+        "price": pick("oldPrice", "oldPrice"),
+        "priceLabel": pick("oldPriceLabel", "oldPriceLabel"),
+        "pricePerSqm": pick("oldPricePerSqm", "oldPricePerSqm"),
+        "pricePerSqmMin": pick("oldPricePerSqmMin", "oldPricePerSqmMin"),
+    }
+
+
 def _object_moderation_status(obj: dict) -> str | None:
     moderation = obj.get("moderation")
     if isinstance(moderation, dict):
@@ -339,6 +360,145 @@ async def handle_object_notify(request: web.Request) -> web.Response:
 
     logger.info(
         "Object-notify done: notified=%s failed=%s for objectId=%s",
+        notified,
+        failed,
+        object_id,
+    )
+    return web.json_response({"ok": True, "notified": notified, "failed": failed})
+
+
+async def handle_price_notify(request: web.Request) -> web.Response:
+    """Вебхук от бэкенда: изменение цены одобренного объекта -> подписчикам."""
+    try:
+        data = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Price-notify: invalid json from %s: %s", request.remote, exc)
+        return web.json_response({"error": "invalid json"}, status=400)
+
+    if not isinstance(data, dict):
+        logger.warning("Price-notify: json body is not an object from %s", request.remote)
+        return web.json_response({"error": "invalid json"}, status=400)
+
+    object_id = data.get("objectId")
+    logger.info(
+        "Price-notify: received webhook from %s with data=%s",
+        request.remote,
+        data,
+    )
+    if not object_id:
+        logger.warning("Price-notify: missing objectId from %s", request.remote)
+        return web.json_response({"error": "objectId is required"}, status=400)
+
+    object_id = str(object_id)
+
+    obj = await _fetch_object(object_id)
+    if obj is None:
+        logger.warning(
+            "Price-notify: failed to load object objectId=%s from backend", object_id
+        )
+        return web.json_response(
+            {"ok": False, "error": "object not available"}, status=502
+        )
+
+    _log_sync_mismatches(object_id, data, obj)
+
+    moderation_status = _object_moderation_status(obj)
+    if moderation_status != "approved":
+        logger.info(
+            "Price-notify: skip objectId=%s, moderation status=%s",
+            object_id,
+            moderation_status,
+        )
+        return web.json_response(
+            {
+                "ok": True,
+                "notified": 0,
+                "skipped": True,
+                "status": moderation_status,
+                "message": "Object is not approved",
+            }
+        )
+
+    subscribers = await backend.get_subscribers(object_id)
+    logger.info(
+        "Price-notify: fetched subscribers count=%s for objectId=%s",
+        len(subscribers),
+        object_id,
+    )
+    if not subscribers:
+        return web.json_response(
+            {"ok": True, "notified": 0, "message": "No subscribers"}
+        )
+
+    title = obj.get("title") or data.get("title") or "Объект"
+    location = obj.get("location") or data.get("location") or ""
+    city = obj.get("city") or ""
+    location_label = ", ".join(
+        part for part in (str(city).strip(), str(location).strip()) if part
+    )
+    deal_type = obj.get("dealType") or data.get("dealType") or "sale"
+    price_indicator = obj.get("priceIndicator") or data.get("priceIndicator") or ""
+    object_type = obj.get("type") or data.get("type")
+    area = obj.get("area")
+    land_area = obj.get("landArea")
+
+    old_snapshot = _old_price_snapshot(data, obj)
+    old_price_label = _format_price(old_snapshot)
+    new_price_label = _format_price(obj)
+    indicator_label = {
+        "below_market": "ниже рынка",
+        "market": "по рынку",
+        "above_market": "выше рынка",
+    }.get(price_indicator, price_indicator)
+
+    header = "🏷 Цена объекта изменилась!"
+    if deal_type == "rent":
+        header = "🏷 Цена аренды изменилась!"
+    text = header + "\n\n"
+    text += f"Объект: {title}\n"
+    if object_type:
+        text += f"Тип: {object_type}\n"
+    if location_label:
+        text += f"Локация: {location_label}\n"
+    if area:
+        text += f"Площадь: {_format_amount(area)} м²\n"
+    if land_area:
+        text += f"Площадь ЗУ: {_format_amount(land_area)} м²\n"
+    text += f"Старая цена: {old_price_label}\n"
+    text += f"Новая цена: {new_price_label}"
+    if indicator_label:
+        text += f" ({indicator_label})"
+    text += "\n\nОтписаться от уведомлений: /unsubscribe"
+
+    link = f"{WEB_APP_URL.rstrip('/')}/objects/{object_id}"
+
+    async def send_one(sub: dict) -> bool:
+        tg_id = sub.get("telegramId")
+        if not tg_id:
+            logger.warning("Price-notify: subscriber missing telegramId: %s", sub)
+            return False
+
+        async with SEND_SEMAPHORE:
+            ok = await send_with_retry(
+                bot=bot_instance,
+                chat_id=int(tg_id),
+                text=text,
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [InlineKeyboardButton(text="Открыть объект", url=link)]
+                    ]
+                ),
+            )
+            if ok:
+                logger.info("Price-notify: successfully sent to %s", tg_id)
+            return ok
+
+    results = await asyncio.gather(*(send_one(sub) for sub in subscribers))
+    notified = sum(1 for ok in results if ok)
+    failed = len(results) - notified
+
+    logger.info(
+        "Price-notify done: notified=%s failed=%s for objectId=%s",
         notified,
         failed,
         object_id,

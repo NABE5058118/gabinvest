@@ -282,7 +282,7 @@
 .cardTitle {
   font-size: 16px;
   font-weight: 600;
-  margin-bottom: 6px;
+  margin: 6px 0px;
 }
 
 .cardLocation {
@@ -298,6 +298,22 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
+}
+
+.priceGroup {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.oldPrice {
+  font-size: 14px;
+  font-weight: 500;
+  color: #8a8f98;
+  text-decoration: line-through;
+  white-space: nowrap;
 }
 
 .price {
@@ -604,9 +620,6 @@
   line-height: 1.4;
 }
 
-.cardBody {
-  padding: clamp(14px, 1.7vw, 20px);
-}
 
 .price {
   line-height: 1.25;

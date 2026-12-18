@@ -12,6 +12,7 @@ import { processImage } from '../utils/imageProcessor.js';
 import { normalizeOfferFileName } from '../utils/filename.js';
 import { matchesBotSyncSecret } from '../lib/botSync.js';
 import { sendBotWebhook } from '../lib/botWebhook.js';
+import { invalidateCache } from '../utils/cache.js';
 import { adminAuthMiddleware } from '../middleware/jwt.js';
 const requireAdmin = adminAuthMiddleware;
 
@@ -75,6 +76,111 @@ async function notifyBotOfApprovedObject(objectId: string): Promise<void> {
   } catch (err: any) {
     logger.warn('Bot object notify failed', { objectId, status: err?.response?.status, message: err?.message });
     // Don't throw - notification failure should not block moderation.
+  }
+}
+
+type PriceSnapshot = {
+  dealType: string;
+  price: number | null;
+  priceLabel: string | null;
+  pricePerSqm: number | null;
+  pricePerSqmMin: number | null;
+};
+
+function normalizePriceLabel(label?: string | null): string | null {
+  const trimmed = label?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function priceSnapshotFromObject(obj: {
+  dealType: string;
+  price: number | null;
+  priceLabel: string | null;
+  pricePerSqm: number | null;
+  pricePerSqmMin: number | null;
+}): PriceSnapshot {
+  return {
+    dealType: obj.dealType,
+    price: obj.price ?? null,
+    priceLabel: normalizePriceLabel(obj.priceLabel),
+    pricePerSqm: obj.pricePerSqm ?? null,
+    pricePerSqmMin: obj.pricePerSqmMin ?? null,
+  };
+}
+
+function hasPriceChanged(previous: PriceSnapshot, next: PriceSnapshot): boolean {
+  return (
+    previous.dealType !== next.dealType ||
+    previous.price !== next.price ||
+    previous.priceLabel !== next.priceLabel ||
+    previous.pricePerSqm !== next.pricePerSqm ||
+    previous.pricePerSqmMin !== next.pricePerSqmMin
+  );
+}
+
+/**
+ * Notify bot subscribers when the price of an already approved object changes.
+ *
+ * The previous price snapshot is stored in the old* fields of the object (for
+ * the marketplace-style crossed-out price in the catalog) and is also sent in
+ * the webhook payload so the bot can show "was -> became".
+ */
+async function notifyBotOfPriceChange(objectId: string, oldPrice: PriceSnapshot): Promise<void> {
+  try {
+    const obj = await prisma.object.findUnique({
+      where: { id: objectId },
+      include: {
+        moderation: { select: { status: true } },
+        images: { orderBy: { sort: 'asc' }, take: 1 },
+      },
+    });
+
+    if (!obj) {
+      logger.warn('Bot price notify skipped: object not found', { objectId });
+      return;
+    }
+
+    const moderationStatus = obj.moderation?.status ?? null;
+    if (moderationStatus !== 'approved') {
+      logger.info('Bot price notify skipped: object is not approved', { objectId, moderationStatus });
+      return;
+    }
+
+    const image = obj.image || obj.images[0]?.url || null;
+    const status = await sendBotWebhook(
+      'price',
+      {
+        event: 'price_changed',
+        objectId: obj.id,
+        status: moderationStatus,
+        moderationStatus,
+        title: obj.title,
+        dealType: obj.dealType,
+        oldDealType: oldPrice.dealType,
+        type: obj.type,
+        location: obj.location,
+        city: obj.city,
+        oldPrice: oldPrice.price,
+        oldPriceLabel: oldPrice.priceLabel,
+        oldPricePerSqm: oldPrice.pricePerSqm,
+        oldPricePerSqmMin: oldPrice.pricePerSqmMin,
+        price: obj.price,
+        priceLabel: obj.priceLabel,
+        pricePerSqm: obj.pricePerSqm,
+        pricePerSqmMin: obj.pricePerSqmMin,
+        priceIndicator: obj.priceIndicator,
+        area: obj.area,
+        landArea: obj.landArea,
+        description: obj.description,
+        image,
+      },
+      15000,
+    );
+    if (status === null) return;
+    logger.info('Bot price notify sent', { objectId, status });
+  } catch (err: any) {
+    logger.warn('Bot price notify failed', { objectId, status: err?.response?.status, message: err?.message });
+    // Don't throw - notification failure should not block price update.
   }
 }
 
@@ -389,6 +495,7 @@ router.post('/objects', requireAdmin, async (req: Request, res: Response) => {
         placement: { create: { type: 'standard' } },
       },
     });
+    invalidateCache('catalog:');
     res.status(201).json(obj);
   } catch (error) {
     logger.error('Error creating object:', error);
@@ -402,6 +509,11 @@ router.put('/objects/:id', requireAdmin, async (req: Request, res: Response) => 
     const parsed = updateObjectSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.errors[0].message });
+    }
+
+    const existing = await prisma.object.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Object not found' });
     }
 
     const data = parsed.data;
@@ -427,10 +539,37 @@ router.put('/objects/:id', requireAdmin, async (req: Request, res: Response) => 
     if (data.description !== undefined) updateData.description = data.description;
     if (data.image !== undefined) updateData.image = data.image;
 
+    const oldPriceSnapshot = priceSnapshotFromObject(existing);
+    const newPriceSnapshot: PriceSnapshot = {
+      dealType: data.dealType ?? existing.dealType,
+      price: data.price !== undefined ? data.price ?? null : oldPriceSnapshot.price,
+      priceLabel: data.priceLabel !== undefined
+        ? normalizePriceLabel(data.priceLabel)
+        : oldPriceSnapshot.priceLabel,
+      pricePerSqm: data.pricePerSqm !== undefined ? data.pricePerSqm ?? null : oldPriceSnapshot.pricePerSqm,
+      pricePerSqmMin: data.pricePerSqmMin !== undefined
+        ? data.pricePerSqmMin ?? null
+        : oldPriceSnapshot.pricePerSqmMin,
+    };
+    const priceChanged = hasPriceChanged(oldPriceSnapshot, newPriceSnapshot);
+
+    // Keep the previous price only when the price actually changes; editing
+    // other fields must not erase the marketplace "old price" badge.
+    if (priceChanged) {
+      updateData.oldPrice = oldPriceSnapshot.price;
+      updateData.oldPriceLabel = oldPriceSnapshot.priceLabel;
+      updateData.oldPricePerSqm = oldPriceSnapshot.pricePerSqm;
+      updateData.oldPricePerSqmMin = oldPriceSnapshot.pricePerSqmMin;
+    }
+
     const obj = await prisma.object.update({
       where: { id },
       data: updateData,
     });
+    invalidateCache('catalog:');
+    if (priceChanged) {
+      void notifyBotOfPriceChange(id, oldPriceSnapshot);
+    }
     res.json(obj);
   } catch (error) {
     logger.error('Error updating object:', error);
@@ -447,6 +586,7 @@ router.delete('/objects/:id', requireAdmin, async (req: Request, res: Response) 
     });
 
     await prisma.object.delete({ where: { id } });
+    invalidateCache('catalog:');
 
     if (obj) {
       [obj.offerFileUrl, obj.image].forEach((filePath) => {
@@ -812,8 +952,22 @@ function requireAdminOrBot(req: Request, res: Response, next: NextFunction) {
 
 router.get('/users/notify-subscribers', requireAdminOrBot, async (req: Request, res: Response) => {
   try {
+    const objectId = typeof req.query.objectId === 'string' && req.query.objectId.trim()
+      ? req.query.objectId.trim()
+      : null;
+    // For a specific object include users who favorited it, so price-change
+    // notifications also reach people tracking that object.
+    const where: Record<string, unknown> = { telegramId: { not: null } };
+    if (objectId) {
+      where.OR = [
+        { notifyNewObjects: true },
+        { favorites: { some: { objectId } } },
+      ];
+    } else {
+      where.notifyNewObjects = true;
+    }
     const users = await prisma.user.findMany({
-      where: { notifyNewObjects: true, telegramId: { not: null } },
+      where,
       select: { telegramId: true },
     });
     res.json(users.map((u) => ({ telegramId: u.telegramId })));
@@ -1189,6 +1343,8 @@ router.patch('/objects/:id/moderation', requireAdmin, async (req: Request, res: 
         moderatedBy: req.adminActor || 'admin',
       },
     });
+
+    invalidateCache('catalog:');
 
     // Publish notification exactly on the transition to approved. Re-saving an
     // already approved object must not spam subscribers.

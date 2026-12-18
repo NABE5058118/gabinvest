@@ -3,6 +3,7 @@ import { useState, useEffect, memo, useRef, useMemo, useCallback } from 'react';
 import { Heart, MapPin, LayoutGrid, LandPlot, Home } from 'lucide-react';
 import { useFavorites } from '@context/FavoritesContext';
 import { ObjectType } from '@utils/types';
+import { getObjectOldPriceLabel, getObjectPriceLabel } from '@utils/objectPrice';
 import { api, getErrorMessage } from '@utils/api';
 import Header from '@components/Header';
 import ErrorState from '@components/ErrorState';
@@ -41,7 +42,10 @@ const ObjectPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get<ObjectType>(`/api/objects/${id}`);
+      // Cache-busting query keeps the object card fresh after a price change.
+      const res = await api.get<ObjectType>(`/api/objects/${id}`, {
+        params: { _: Date.now() },
+      });
       setObject(res.data);
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Объект не найден'));
@@ -130,31 +134,19 @@ const ObjectPage = () => {
   const mainImage = allImages[selectedImageIndex] || null;
 
   const renderPrice = () => {
-    if (object.priceLabel) {
-      return <div className={styles.price}>{object.priceLabel}</div>;
-    }
-    if (object.dealType === 'rent') {
-      if (object.pricePerSqmMin !== undefined && object.pricePerSqmMin !== null && object.pricePerSqm !== undefined && object.pricePerSqm !== null) {
-        return (
-          <div className={styles.price}>
-            от {object.pricePerSqmMin.toLocaleString('ru-RU')} ₽/м²
-          </div>
-        );
-      }
-      if (object.pricePerSqm !== undefined && object.pricePerSqm !== null) {
-        return (
-          <div className={styles.price}>
-            {object.pricePerSqm.toLocaleString('ru-RU')} ₽/м²
-          </div>
-        );
-      }
-      return <div className={styles.price}>Цена по запросу</div>;
-    }
-    // Sale
-    if (object.price !== undefined && object.price !== null) {
-      return <div className={styles.price}>{object.price.toLocaleString('ru-RU')} ₽</div>;
-    }
-    return <div className={styles.price}>Цена по запросу</div>;
+    const currentPrice = getObjectPriceLabel(object);
+    const oldPrice = getObjectOldPriceLabel(object);
+    const showOldPrice = Boolean(oldPrice && oldPrice !== currentPrice);
+    return (
+      <div className={styles.priceGroup}>
+        {showOldPrice && (
+          <span className={styles.oldPrice} aria-label={`Старая цена: ${oldPrice}`}>
+            {oldPrice}
+          </span>
+        )}
+        <div className={styles.price}>{currentPrice}</div>
+      </div>
+    );
   };
 
   return (

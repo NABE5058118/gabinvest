@@ -5,7 +5,7 @@ import { createLogger } from '../utils/logger.js';
 
 const logger = createLogger('bot-webhook');
 
-export type BotWebhookKind = 'lead' | 'object' | 'status';
+export type BotWebhookKind = 'lead' | 'object' | 'price' | 'status';
 
 const BOT_WEBHOOK_URL = (process.env.BOT_WEBHOOK_URL || '').trim();
 const BOT_WEBHOOK_SECRET = process.env.BOT_WEBHOOK_SECRET || '';
@@ -15,6 +15,7 @@ const ALLOW_HTTP =
 const ENDPOINT_SUFFIX: Record<BotWebhookKind, string> = {
   lead: 'lead-notify',
   object: 'object-notify',
+  price: 'price-notify',
   status: 'notify-status',
 };
 

@@ -13,9 +13,13 @@ export interface ObjectType {
   dealType?: DealType;
   type: string;
   price?: number | null;
+  oldPrice?: number | null;
   priceLabel?: string | null;
+  oldPriceLabel?: string | null;
   pricePerSqm?: number | null;
+  oldPricePerSqm?: number | null;
   pricePerSqmMin?: number | null;
+  oldPricePerSqmMin?: number | null;
   location: string;
   city?: string;
   area?: number | null;

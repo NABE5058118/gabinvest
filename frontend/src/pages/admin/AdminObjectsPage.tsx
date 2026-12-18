@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { LayoutGrid, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { adminApi, getErrorMessage } from '@utils/adminApi';
 import { normalizeOfferFileName } from '@utils/filename';
-import { getDealTypeLabel, getObjectPriceLabel } from '@utils/objectPrice';
+import { getDealTypeLabel, getObjectOldPriceLabel, getObjectPriceLabel } from '@utils/objectPrice';
 import { useListQuery } from '@hooks/useListQuery';
 import { useDebouncedSearchParam } from '@hooks/useDebouncedSearchParam';
 import ErrorState from '@components/ErrorState';
@@ -33,9 +33,13 @@ type ObjectItem = {
   title: string;
   type: string;
   price?: number | null;
+  oldPrice?: number | null;
   priceLabel?: string | null;
+  oldPriceLabel?: string | null;
   pricePerSqm?: number | null;
+  oldPricePerSqm?: number | null;
   pricePerSqmMin?: number | null;
+  oldPricePerSqmMin?: number | null;
   dealType?: 'sale' | 'rent';
   location: string;
   city?: string;
@@ -234,7 +238,19 @@ export default function AdminObjectsPage() {
               />
             </div>
             <div className={styles.itemMeta}>
-              {item.type} • {item.location} • {item.price !== undefined && item.price !== null ? `${item.price.toLocaleString('ru-RU')} ₽` : 'Цена по запросу'}
+              {item.type} • {item.location} •{' '}
+              {(() => {
+                const currentPrice = getObjectPriceLabel(item);
+                const oldPrice = getObjectOldPriceLabel(item);
+                return (
+                  <span className={styles.priceGroup}>
+                    {oldPrice && oldPrice !== currentPrice && (
+                      <span className={styles.oldPrice}>{oldPrice}</span>
+                    )}
+                    <span>{currentPrice}</span>
+                  </span>
+                );
+              })()}
             </div>
             {item.city && <div className={styles.itemMeta}>{item.city}</div>}
             <div className={styles.itemMeta}>
@@ -302,7 +318,19 @@ export default function AdminObjectsPage() {
               </div>
               <div className={styles.itemMeta}>
                 <span className={styles.dealType}>{getDealTypeLabel(item.dealType)}</span>
-                {' • '}{item.type} • {item.location} • {getObjectPriceLabel(item)}
+                {' • '}{item.type} • {item.location} •{' '}
+                {(() => {
+                  const currentPrice = getObjectPriceLabel(item);
+                  const oldPrice = getObjectOldPriceLabel(item);
+                  return (
+                    <span className={styles.priceGroup}>
+                      {oldPrice && oldPrice !== currentPrice && (
+                        <span className={styles.oldPrice}>{oldPrice}</span>
+                      )}
+                      <span>{currentPrice}</span>
+                    </span>
+                  );
+                })()}
               </div>
               {item.city && <div className={styles.itemMeta}>{item.city}</div>}
               <div className={styles.itemMeta}>
