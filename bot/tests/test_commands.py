@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+import commands as commands_module
 from commands import setup
 
 
@@ -42,11 +43,64 @@ def make_router_and_backend():
 
 def make_message():
     message = SimpleNamespace(
-        from_user=SimpleNamespace(id=123),
+        from_user=SimpleNamespace(
+            id=123,
+            first_name="Иван",
+            last_name="",
+            username="ivan",
+            language_code="ru",
+        ),
         answer=AsyncMock(),
         edit_reply_markup=AsyncMock(),
     )
     return message
+
+
+class BrokenFirstTouchSession:
+    def post(self, *args, **kwargs):
+        raise RuntimeError("first touch skipped in test")
+
+
+def make_start_message():
+    message = make_message()
+    message.text = "/start"
+    return message
+
+
+@pytest.mark.asyncio
+async def test_start_hides_subscribe_button_when_already_subscribed(monkeypatch):
+    monkeypatch.setattr(
+        commands_module,
+        "get_first_touch_session",
+        lambda: BrokenFirstTouchSession(),
+    )
+    router, backend = make_router_and_backend()
+    backend.notify_status = AsyncMock(return_value={"subscribed": True})
+    message = make_start_message()
+
+    await router.message_handlers["start"](message)
+
+    keyboard = message.answer.await_args.kwargs["reply_markup"]
+    buttons = [row[0].text for row in keyboard.inline_keyboard]
+    assert buttons == ["Открыть каталог"]
+
+
+@pytest.mark.asyncio
+async def test_start_shows_subscribe_button_when_not_subscribed(monkeypatch):
+    monkeypatch.setattr(
+        commands_module,
+        "get_first_touch_session",
+        lambda: BrokenFirstTouchSession(),
+    )
+    router, backend = make_router_and_backend()
+    backend.notify_status = AsyncMock(return_value={"subscribed": False})
+    message = make_start_message()
+
+    await router.message_handlers["start"](message)
+
+    keyboard = message.answer.await_args.kwargs["reply_markup"]
+    buttons = [row[0].text for row in keyboard.inline_keyboard]
+    assert buttons == ["Открыть каталог", "Подписаться на новые объекты"]
 
 
 @pytest.mark.asyncio

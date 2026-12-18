@@ -77,25 +77,35 @@ def setup(router, backend) -> None:
         tg_user = message.from_user
         if tg_user is None:
             return
-        await backend.sync_user(tg_user)
+        await sync_user_best_effort(tg_user)
+
+        is_subscribed = False
+        try:
+            status = await backend.notify_status(tg_user.id)
+            if isinstance(status, dict) and not status.get("_error"):
+                is_subscribed = bool(status.get("subscribed", False))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Notify status check on /start failed: %s", exc)
 
         # Спрашиваем о подписке на новые объекты (opt-in, без автоподписки).
-        keyboard = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [
-                    InlineKeyboardButton(
-                        text="Открыть каталог",
-                        web_app=WebAppInfo(url=WEB_APP_URL),
-                    )
-                ],
+        keyboard_rows = [
+            [
+                InlineKeyboardButton(
+                    text="Открыть каталог",
+                    web_app=WebAppInfo(url=WEB_APP_URL),
+                )
+            ]
+        ]
+        if not is_subscribed:
+            keyboard_rows.append(
                 [
                     InlineKeyboardButton(
                         text="Подписаться на новые объекты",
                         callback_data="notify_subscribe",
                     )
-                ],
-            ]
-        )
+                ]
+            )
+        keyboard = InlineKeyboardMarkup(inline_keyboard=keyboard_rows)
         await message.answer(
             "Добро пожаловать в GAB Invest — маркетплейс коммерческой недвижимости.",
             reply_markup=keyboard,
