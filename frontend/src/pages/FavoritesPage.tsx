@@ -1,34 +1,16 @@
 import { useNavigate } from 'react-router-dom';
-import { Heart, MapPin, LayoutGrid } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { useFavorites } from '@context/FavoritesContext';
 import { useObjects } from '@utils/useObjects';
 import ErrorState from '@components/ErrorState';
+import ObjectCard, { ObjectCardSkeleton } from '@components/ObjectCard';
 import { ObjectType } from '@utils/types';
-import { getObjectOldPriceLabel, getObjectPriceLabel } from '@utils/objectPrice';
 import Header from '@components/Header';
 import styles from '@styles/FavoritesPage.module.css';
 
-const typeLabels: Record<string, string> = {
-  'ГАБ': 'ГАБ',
-  'Торговый центр': 'Торговый центр',
-  'Земельный участок': 'Земельный участок',
-  'Офис': 'Офис',
-  'Склад': 'Склад',
-  'Гостиница': 'Гостиница',
-  'Помещение свободного назначения': 'Помещение свободного назначения',
-  'Готовый бизнес': 'Готовый бизнес',
-  'Производство': 'Производство',
-};
-
-const priceIndicatorLabels: Record<string, { label: string }> = {
-  'above_market': { label: 'Выше рынка' },
-  'market': { label: 'По рынку' },
-  'below_market': { label: 'Ниже рынка' },
-};
-
 export default function FavoritesPage() {
   const navigate = useNavigate();
-  const { favoriteIds, toggleFavorite } = useFavorites();
+  const { favoriteIds } = useFavorites();
   const { objects, loading, error, refetch } = useObjects();
   const favorites = objects.filter((obj): obj is ObjectType => favoriteIds.has(obj.id));
 
@@ -37,16 +19,7 @@ export default function FavoritesPage() {
       <div className={styles.page}>
         <Header title="Избранное" />
         <div className={styles.list}>
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className={styles.skeletonCard}>
-              <div className={styles.skeletonImage} />
-              <div className={styles.skeletonBody}>
-                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-                <div className={styles.skeletonLine} />
-                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-              </div>
-            </div>
-          ))}
+          <ObjectCardSkeleton count={6} />
         </div>
       </div>
     );
@@ -79,89 +52,8 @@ export default function FavoritesPage() {
           </div>
         ) : (
           <div className={styles.list}>
-            {favorites.map((obj) => (
-              <div
-                key={obj.id}
-                className={styles.card}
-                onClick={() => navigate(`/objects/${obj.id}`)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    if ((e.target as HTMLElement).closest('button')) return;
-                    e.preventDefault();
-                    navigate(`/objects/${obj.id}`);
-                  }
-                }}
-                tabIndex={0}
-                role="link"
-              >
-                <div className={styles.cardImage}>
-                  {obj.images && obj.images.length > 0 ? (
-                    <img
-                      src={obj.images[0].url}
-                      alt={obj.title}
-                      className={styles.cardImg}
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                  ) : obj.image ? (
-                    <img
-                      src={obj.image}
-                      alt={obj.title}
-                      className={styles.cardImg}
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                  ) : (
-                    <div className={styles.placeholder}>
-                      <LayoutGrid size={48} strokeWidth={1} color="#ccc" />
-                    </div>
-                  )}
-                  <span className={styles.typeBadge}>{typeLabels[obj.type] || obj.type}</span>
-                  {obj.priceIndicator && priceIndicatorLabels[obj.priceIndicator] && (
-                    <span className={`${styles.priceIndicatorBadge} ${styles[obj.priceIndicator]}`}>
-                      {priceIndicatorLabels[obj.priceIndicator].label}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    className={styles.favoriteBtn}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFavorite(obj.id);
-                    }}
-                    aria-label={favoriteIds.has(obj.id) ? 'Убрать из избранного' : 'Добавить в избранное'}
-                  >
-                    <Heart size={20} strokeWidth={2} fill={favoriteIds.has(obj.id) ? '#ff0000' : 'none'} />
-                  </button>
-                </div>
-                <div className={styles.cardBody}>
-                  <h3 className={styles.cardTitle}>{obj.title}</h3>
-                  <p className={styles.cardLocation}>
-                    <MapPin size={12} strokeWidth={2} />
-                    {obj.location}
-                  </p>
-                  <div className={styles.cardFooter}>
-                    {(() => {
-                      const currentPrice = getObjectPriceLabel(obj);
-                      const oldPrice = getObjectOldPriceLabel(obj);
-                      const showOldPrice = Boolean(oldPrice && oldPrice !== currentPrice);
-                      return (
-                        <span className={styles.priceGroup}>
-                          {showOldPrice && (
-                            <span className={styles.oldPrice} aria-label={`Старая цена: ${oldPrice}`}>
-                              {oldPrice}
-                            </span>
-                          )}
-                          <span className={styles.price}>{currentPrice}</span>
-                        </span>
-                      );
-                    })()}
-                    {obj.paybackYears && <span className={styles.payback}>Окупаемость: {obj.paybackYears} лет</span>}
-                  </div>
-                </div>
-              </div>
+            {favorites.map((obj, idx) => (
+              <ObjectCard key={obj.id} object={obj} priority={idx === 0} />
             ))}
           </div>
         )}

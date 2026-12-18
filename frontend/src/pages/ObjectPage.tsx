@@ -1,9 +1,26 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect, memo, useRef, useMemo, useCallback } from 'react';
-import { Heart, MapPin, LayoutGrid, LandPlot, Home } from 'lucide-react';
+import {
+  Heart,
+  MapPin,
+  LayoutGrid,
+  LandPlot,
+  Home,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Share2,
+  ZoomIn,
+  MessageCircle,
+} from 'lucide-react';
 import { useFavorites } from '@context/FavoritesContext';
 import { ObjectType } from '@utils/types';
-import { getObjectOldPriceLabel, getObjectPriceLabel } from '@utils/objectPrice';
+import {
+  getObjectDiscountPercent,
+  getObjectOldPriceLabel,
+  getObjectPriceLabel,
+  getObjectPricePerSqmLabel,
+} from '@utils/objectPrice';
 import { api, getErrorMessage } from '@utils/api';
 import Header from '@components/Header';
 import ErrorState from '@components/ErrorState';
@@ -20,6 +37,8 @@ const PRICE_INDICATOR_LABELS: Record<string, string> = {
   above_market: 'Выше рынка',
 };
 
+const DESCRIPTION_PREVIEW_LIMIT = 320;
+
 const ObjectPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -32,6 +51,9 @@ const ObjectPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [shareMessage, setShareMessage] = useState<string | null>(null);
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
 
@@ -62,6 +84,8 @@ const ObjectPage = () => {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedImageIndex(0);
+    setLightboxOpen(false);
+    setDescriptionExpanded(false);
   }, [id]);
 
   const allImages = useMemo(() => {
@@ -73,6 +97,7 @@ const ObjectPage = () => {
   }, [object]);
 
   const goTo = useCallback((index: number) => {
+    if (allImages.length < 2) return;
     setSelectedImageIndex((prev) => {
       const next = (prev + index + allImages.length) % allImages.length;
       return next;
@@ -84,12 +109,31 @@ const ObjectPage = () => {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxOpen(false);
+        return;
+      }
       if (e.key === 'ArrowLeft') prev();
       if (e.key === 'ArrowRight') next();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [prev, next]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [lightboxOpen]);
+
+  useEffect(() => {
+    if (!shareMessage) return;
+    const timer = window.setTimeout(() => setShareMessage(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [shareMessage]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -113,10 +157,48 @@ const ObjectPage = () => {
     touchEndX.current = 0;
   };
 
+  const handleShare = useCallback(async () => {
+    if (!object) return;
+    const url = window.location.href;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: object.title, url });
+        return;
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setShareMessage('Ссылка скопирована');
+      } else {
+        setShareMessage('Не удалось скопировать ссылку');
+      }
+    } catch {
+      // Пользователь мог отменить системное окно «Поделиться».
+    }
+  }, [object]);
+
   if (loading) {
     return (
       <div className={styles.page}>
-        <div className={styles.error}>Загрузка...</div>
+        <Header onBack={goBack} />
+        <div className={styles.content}>
+          <span className={styles.srOnly}>Загрузка...</span>
+          <div className={styles.skeletonLayout}>
+            <div className={styles.skeletonGallery} />
+            <div className={styles.skeletonInfo}>
+              <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
+              <div className={styles.skeletonLine} />
+              <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
+              <div className={styles.skeletonLine} />
+              <div className={styles.skeletonPrice} />
+              <div className={styles.skeletonGrid}>
+                <div className={styles.skeletonTile} />
+                <div className={styles.skeletonTile} />
+                <div className={styles.skeletonTile} />
+                <div className={styles.skeletonTile} />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -133,146 +215,357 @@ const ObjectPage = () => {
   const isFav = favoriteIds.has(object.id);
   const mainImage = allImages[selectedImageIndex] || null;
 
-  const renderPrice = () => {
-    const currentPrice = getObjectPriceLabel(object);
-    const oldPrice = getObjectOldPriceLabel(object);
-    const showOldPrice = Boolean(oldPrice && oldPrice !== currentPrice);
-    return (
-      <div className={styles.priceGroup}>
-        {showOldPrice && (
-          <span className={styles.oldPrice} aria-label={`Старая цена: ${oldPrice}`}>
-            {oldPrice}
-          </span>
-        )}
-        <div className={styles.price}>{currentPrice}</div>
-      </div>
-    );
+  const currentPrice = getObjectPriceLabel(object);
+  const oldPrice = getObjectOldPriceLabel(object);
+  const showOldPrice = Boolean(oldPrice && oldPrice !== currentPrice);
+  const discountPercent = showOldPrice ? getObjectDiscountPercent(object) : null;
+  const pricePerSqm = getObjectPricePerSqmLabel(object);
+  const showPricePerSqm = Boolean(pricePerSqm && pricePerSqm !== currentPrice);
+  const priceIndicatorLabel = object.priceIndicator
+    ? PRICE_INDICATOR_LABELS[object.priceIndicator]
+    : null;
+
+  const characteristics: Array<{ label: string; value: string }> = [];
+  if (object.area !== undefined && object.area !== null) {
+    characteristics.push({
+      label: 'Площадь помещения',
+      value: `${object.area.toLocaleString('ru-RU')} м²`,
+    });
+  }
+  if (object.landArea !== undefined && object.landArea !== null) {
+    characteristics.push({
+      label: 'Площадь ЗУ',
+      value: `${object.landArea.toLocaleString('ru-RU')} м²`,
+    });
+  }
+  if (object.paybackYears) {
+    characteristics.push({
+      label: 'Окупаемость',
+      value: `${object.paybackYears} лет`,
+    });
+  }
+  if (object.monthlyRent) {
+    characteristics.push({
+      label: 'Арендный поток',
+      value: `${formatCurrency(object.monthlyRent)}/мес`,
+    });
+  }
+  if (object.annualRevenue) {
+    characteristics.push({
+      label: 'Годовая выручка',
+      value: formatCurrency(object.annualRevenue) || '',
+    });
+  }
+  if (object.leaseEndYear) {
+    characteristics.push({
+      label: 'Окончание договора',
+      value: `${object.leaseEndYear} г.`,
+    });
+  }
+  if (object.cadastreNumber) {
+    characteristics.push({
+      label: 'Кадастровый номер',
+      value: object.cadastreNumber,
+    });
+  }
+
+  const description = object.description?.trim();
+  const canCollapseDescription = Boolean(description && description.length > DESCRIPTION_PREVIEW_LIMIT);
+
+  const openLightbox = () => {
+    if (mainImage) setLightboxOpen(true);
   };
+
+  const renderActions = () => (
+    <div className={styles.actions}>
+      <button
+        type="button"
+        className={styles.primaryBtn}
+        onClick={() => navigate(`/objects/${id}/lead`)}
+      >
+        Оставить заявку
+      </button>
+      <button
+        type="button"
+        className={styles.secondaryBtn}
+        onClick={() => navigate(`/objects/${id}/offer`)}
+      >
+        Запросить презентацию
+      </button>
+      <button
+        type="button"
+        className={styles.managerLink}
+        onClick={() => navigate(`/objects/${id}/lead`)}
+      >
+        <MessageCircle size={16} strokeWidth={2} />
+        Связаться с менеджером
+      </button>
+    </div>
+  );
 
   return (
     <main className={styles.page}>
       <Header onBack={goBack}>
         <button
-          className={styles.favoriteBtn}
+          type="button"
+          className={styles.headerBtn}
+          onClick={handleShare}
+          aria-label="Поделиться объектом"
+          title="Поделиться"
+        >
+          <Share2 size={22} strokeWidth={2} />
+        </button>
+        <button
+          type="button"
+          className={`${styles.headerBtn} ${isFav ? styles.favoriteActive : ''}`}
           onClick={() => toggleFavorite(object.id)}
           aria-label={isFav ? 'Убрать из избранного' : 'Добавить в избранное'}
+          aria-pressed={isFav}
         >
-          <Heart size={24} strokeWidth={2} fill={isFav ? '#ff0000' : 'none'} />
+          <Heart size={22} strokeWidth={2} fill={isFav ? '#ff0000' : 'none'} />
         </button>
       </Header>
 
-      <div
-        className={styles.sliderContainer}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        <div className={styles.image}>
-          {mainImage ? (
-            <img
-              src={mainImage}
-              alt={object.title}
-              className={styles.objectImg}
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-              }}
-            />
-          ) : (
-            <div className={styles.placeholder}>
-              <LayoutGrid size={64} strokeWidth={1} color="#ccc" />
-            </div>
-          )}
+      {shareMessage && (
+        <div className={styles.shareToast} role="status" aria-live="polite">
+          {shareMessage}
         </div>
-
-        {allImages.length > 1 && (
-          <div className={styles.sliderDots}>
-            {allImages.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                className={`${styles.dot} ${i === selectedImageIndex ? styles.dotActive : ''}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedImageIndex(i);
-                }}
-                aria-label={`Фото ${i + 1} из ${allImages.length}`}
-                aria-pressed={i === selectedImageIndex}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
 
       <div className={styles.content}>
-        <h1 className={styles.title}>{object.title}</h1>
-        <p className={styles.location}>
-          <MapPin size={14} strokeWidth={2} />
-          {object.location}
-        </p>
+        <div className={styles.layout}>
+          <section className={styles.galleryCard}>
+            <div
+              className={styles.image}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+            >
+              {mainImage ? (
+                <button
+                  type="button"
+                  className={styles.imageButton}
+                  onClick={openLightbox}
+                  aria-label="Открыть фото на весь экран"
+                >
+                  <img
+                    src={mainImage}
+                    alt={object.title}
+                    className={styles.objectImg}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
+                  <span className={styles.zoomHint} aria-hidden="true">
+                    <ZoomIn size={16} strokeWidth={2} />
+                  </span>
+                </button>
+              ) : (
+                <div className={styles.placeholder}>
+                  <LayoutGrid size={64} strokeWidth={1} color="#b9c0cc" />
+                </div>
+              )}
 
-        <div className={styles.dealType}>
-          {object.dealType === 'rent' ? (
-            <span className={styles.dealTypeRent}><Home size={14} strokeWidth={2} /> Аренда</span>
-          ) : (
-            <span className={styles.dealTypeSale}><LandPlot size={14} strokeWidth={2} /> Продажа</span>
-          )}
-        </div>
+              {object.isHot && (
+                <span className={styles.hotBadge}>Горячий объект</span>
+              )}
 
-        <div className={styles.priceRow}>
-          {renderPrice()}
-          {object.priceIndicator && PRICE_INDICATOR_LABELS[object.priceIndicator] && (
-            <div className={`${styles.priceIndicator} ${styles[object.priceIndicator]}`}>
-              {PRICE_INDICATOR_LABELS[object.priceIndicator]}
+              {allImages.length > 1 && (
+                <>
+                  <span className={styles.imageCounter}>
+                    {selectedImageIndex + 1} / {allImages.length}
+                  </span>
+                  <button
+                    type="button"
+                    className={`${styles.navBtn} ${styles.navPrev}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      prev();
+                    }}
+                    aria-label="Предыдущее фото"
+                  >
+                    <ChevronLeft size={22} strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.navBtn} ${styles.navNext}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      next();
+                    }}
+                    aria-label="Следующее фото"
+                  >
+                    <ChevronRight size={22} strokeWidth={2} />
+                  </button>
+                </>
+              )}
             </div>
-          )}
+
+            {allImages.length > 1 && (
+              <div className={styles.thumbnails} aria-label="Фотографии объекта">
+                {allImages.map((url, i) => (
+                  <button
+                    key={`${url}-${i}`}
+                    type="button"
+                    className={`${styles.thumb} ${i === selectedImageIndex ? styles.thumbActive : ''}`}
+                    onClick={() => setSelectedImageIndex(i)}
+                    aria-label={`Фото ${i + 1} из ${allImages.length}`}
+                    aria-pressed={i === selectedImageIndex}
+                  >
+                    <img src={url} alt="" className={styles.thumbImg} loading="lazy" decoding="async" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <aside className={styles.infoCard}>
+            <div className={styles.metaChips}>
+              {object.dealType === 'rent' ? (
+                <span className={`${styles.metaChip} ${styles.dealTypeRent}`}>
+                  <Home size={14} strokeWidth={2} /> Аренда
+                </span>
+              ) : (
+                <span className={`${styles.metaChip} ${styles.dealTypeSale}`}>
+                  <LandPlot size={14} strokeWidth={2} /> Продажа
+                </span>
+              )}
+              <span className={styles.metaChip}>{object.type}</span>
+            </div>
+
+            <h1 className={styles.title}>{object.title}</h1>
+            {object.location && (
+              <p className={styles.location}>
+                <MapPin size={15} strokeWidth={2} />
+                <span>{object.location}</span>
+              </p>
+            )}
+
+            <div className={styles.priceBlock}>
+              <div className={styles.priceGroup}>
+                {showOldPrice && (
+                  <span className={styles.oldPrice} aria-label={`Старая цена: ${oldPrice}`}>
+                    {oldPrice}
+                  </span>
+                )}
+                <div className={styles.price}>{currentPrice}</div>
+              </div>
+              {(discountPercent !== null || priceIndicatorLabel) && (
+                <div className={styles.priceMeta}>
+                  {discountPercent !== null && (
+                    <span className={styles.discountBadge}>−{discountPercent}%</span>
+                  )}
+                  {priceIndicatorLabel && object.priceIndicator && (
+                    <span className={`${styles.priceIndicator} ${styles[object.priceIndicator]}`}>
+                      {priceIndicatorLabel}
+                    </span>
+                  )}
+                </div>
+              )}
+              {showPricePerSqm && (
+                <div className={styles.pricePerSqm}>{pricePerSqm}</div>
+              )}
+            </div>
+
+            {characteristics.length > 0 && (
+              <div className={styles.characteristics}>
+                <h2 className={styles.characteristicsTitle}>Характеристики</h2>
+                <div className={styles.characteristicsGrid}>
+                  {characteristics.map((item) => (
+                    <div key={item.label} className={styles.characteristic}>
+                      <span className={styles.characteristicLabel}>{item.label}</span>
+                      <span className={styles.characteristicValue}>{item.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {renderActions()}
+          </aside>
         </div>
 
-        <div className={styles.badges}>
-          <span className={styles.badge}>{object.type}</span>
-          {object.area !== undefined && object.area !== null && (
-            <span className={styles.badge}>Площадь помещения: {object.area} м²</span>
-          )}
-          {object.landArea !== undefined && object.landArea !== null && (
-            <span className={styles.badge}>Площадь ЗУ: {object.landArea} м²</span>
-          )}
-          {object.cadastreNumber && (
-            <span className={styles.badge}>Кадастровый номер: {object.cadastreNumber}</span>
-          )}
-          {object.paybackYears && (
-            <span className={styles.badge}>Окупаемость: {object.paybackYears} лет</span>
-          )}
-          {object.monthlyRent && (
-            <span className={styles.badge}>Арендный поток: {formatCurrency(object.monthlyRent)}/мес</span>
-          )}
-          {object.annualRevenue && (
-            <span className={styles.badge}>Годовая выручка: {formatCurrency(object.annualRevenue)}</span>
-          )}
-          {object.leaseEndYear && (
-            <span className={styles.badge}>Окончание договора: {object.leaseEndYear} г.</span>
-          )}
-        </div>
-
-        {object.description && (
-          <div className={styles.description}>
-            <h2>Описание</h2>
-            <p>{object.description}</p>
-          </div>
+        {description && (
+          <section className={styles.descriptionCard}>
+            <h2 className={styles.descriptionTitle}>Описание</h2>
+            <p
+              className={`${styles.descriptionText} ${
+                canCollapseDescription && !descriptionExpanded ? styles.descriptionCollapsed : ''
+              }`}
+            >
+              {description}
+            </p>
+            {canCollapseDescription && (
+              <button
+                type="button"
+                className={styles.descriptionToggle}
+                onClick={() => setDescriptionExpanded((value) => !value)}
+              >
+                {descriptionExpanded ? 'Свернуть' : 'Показать полностью'}
+              </button>
+            )}
+          </section>
         )}
+      </div>
 
-      <div className={styles.actions}>
-        <div className={styles.actionRow}>
-          <button className={styles.primaryBtn} onClick={() => navigate(`/objects/${id}/offer`)}>
-            Запросить презентацию
+      {lightboxOpen && mainImage && (
+        <div
+          className={styles.lightbox}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Просмотр фото"
+          onClick={() => setLightboxOpen(false)}
+        >
+          <button
+            type="button"
+            className={styles.lightboxClose}
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxOpen(false);
+            }}
+            aria-label="Закрыть просмотр"
+          >
+            <X size={24} strokeWidth={2} />
           </button>
-          <button className={styles.secondaryBtn} onClick={() => navigate(`/objects/${id}/lead`)}>
-            Оставить заявку
-          </button>
+          {allImages.length > 1 && (
+            <button
+              type="button"
+              className={`${styles.lightboxNav} ${styles.lightboxPrev}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                prev();
+              }}
+              aria-label="Предыдущее фото"
+            >
+              <ChevronLeft size={28} strokeWidth={2} />
+            </button>
+          )}
+          <img
+            src={mainImage}
+            alt={object.title}
+            className={styles.lightboxImg}
+            onClick={(e) => e.stopPropagation()}
+          />
+          {allImages.length > 1 && (
+            <>
+              <span className={styles.lightboxCounter}>
+                {selectedImageIndex + 1} / {allImages.length}
+              </span>
+              <button
+                type="button"
+                className={`${styles.lightboxNav} ${styles.lightboxNext}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  next();
+                }}
+                aria-label="Следующее фото"
+              >
+                <ChevronRight size={28} strokeWidth={2} />
+              </button>
+            </>
+          )}
         </div>
-        <button className={styles.managerLink} onClick={() => navigate(`/objects/${id}/lead`)}>
-          Связаться с менеджером
-        </button>
-      </div>
-      </div>
+      )}
     </main>
   );
 };

@@ -127,10 +127,6 @@
     gap: 20px;
   }
 
-  .cardImage {
-    height: 220px;
-  }
-
   .cardTitle {
     font-size: 17px;
   }
@@ -140,10 +136,6 @@
   .list {
     grid-template-columns: repeat(3, 1fr);
     gap: 24px;
-  }
-
-  .cardImage {
-    height: 240px;
   }
 
   .cardTitle {
@@ -160,16 +152,20 @@
 }
 
 .card {
-  border: 1px solid #e5e5e5;
-  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  border: 1px solid #e8ebf0;
+  border-radius: 14px;
   overflow: hidden;
   cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.2s;
+  background: var(--color-surface, #fff);
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.025);
+  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
   content-visibility: auto;
-  contain-intrinsic-size: 400px;
+  contain-intrinsic-size: 460px;
   text-align: left;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  transform: translateY(-2px);
 }
 
 .card:focus-visible {
@@ -177,11 +173,28 @@
   outline-offset: 2px;
 }
 
+@media (hover: hover) {
+  .card:hover {
+    border-color: #d4dbe5;
+    box-shadow: 0 12px 28px rgba(16, 24, 40, 0.09);
+    transform: translateY(-2px);
+  }
+
+  .card:hover .cardImg {
+    transform: scale(1.03);
+  }
+}
+
+.card:active {
+  transform: translateY(0);
+}
+
 .cardImage {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
+  overflow: hidden;
+  background: linear-gradient(135deg, #f5f7fa 0%, #e8ebf0 100%);
 }
 
 .placeholder {
@@ -197,107 +210,177 @@
   height: 100%;
   object-fit: cover;
   display: block;
-}
-
-.typeBadge {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  padding: 4px 10px;
-  background: rgba(0, 0, 0, 0.7);
-  color: #fff;
-  font-size: 11px;
-  border-radius: 4px;
-  text-transform: uppercase;
-  font-weight: 600;
+  transition: transform 0.35s ease;
 }
 
 .hotBadge {
   position: absolute;
   top: 12px;
   left: 12px;
-  padding: 4px 10px;
+  padding: 5px 10px;
   background: linear-gradient(135deg, #ff5a3d 0%, #ff8a00 100%);
   color: #fff;
   font-size: 11px;
-  border-radius: 4px;
+  border-radius: 999px;
   font-weight: 700;
   z-index: 2;
   box-shadow: 0 2px 8px rgba(255, 90, 61, 0.35);
 }
 
-.cardImage .hotBadge + .cardImg + .typeBadge,
-.cardImage .hotBadge ~ .typeBadge {
-  top: 44px;
-}
-
-.priceIndicatorBadge {
+.photoCount {
   position: absolute;
-  top: 12px;
-  right: 48px;
-  padding: 4px 10px;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(16, 24, 40, 0.65);
+  color: #fff;
   font-size: 11px;
-  border-radius: 4px;
   font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  text-transform: uppercase;
-}
-
-.priceIndicatorBadge.below_market {
-  background: rgba(34, 197, 94, 0.9);
-  color: #fff;
-}
-
-.priceIndicatorBadge.market {
-  background: rgba(156, 163, 175, 0.9);
-  color: #fff;
-}
-
-.priceIndicatorBadge.above_market {
-  background: rgba(239, 68, 68, 0.9);
-  color: #fff;
+  backdrop-filter: blur(4px);
 }
 
 .favoriteBtn {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 4px;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.3);
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
-  width: 32px;
-  height: 32px;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(16, 24, 40, 0.38);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background 0.2s ease, transform 0.2s ease;
+  z-index: 2;
+}
+
+.favoriteBtn:hover {
+  background: rgba(16, 24, 40, 0.55);
+}
+
+.favoriteBtn:active {
+  transform: scale(0.95);
+}
+
+.favoriteBtnActive {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.14);
 }
 
 .cardBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
   padding: 16px;
 }
 
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 6px;
+  color: #667085;
+  font-size: 12px;
+}
+
+.dealType {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2f8;
+  color: #344054;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.metaDivider {
+  flex: 0 0 auto;
+  color: #b8c0cc;
+}
+
+.cardType {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cardTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 2.7em;
+  margin: 0 0 6px;
+  overflow: hidden;
+  color: #171923;
   font-size: 16px;
   font-weight: 600;
-  margin: 6px 0px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .cardLocation {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  margin: 0 0 10px;
+  color: #667085;
   font-size: 13px;
-  color: #666;
+  line-height: 1.4;
+}
+
+.cardLocation svg {
+  flex: 0 0 auto;
+}
+
+.cardLocation span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 12px;
 }
 
-.cardFooter {
+.specChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f5f7fb;
+  color: #475467;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.priceRow {
   display: flex;
-  justify-content: space-between;
   align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #eef0f4;
 }
 
 .priceGroup {
@@ -314,20 +397,62 @@
   color: #8a8f98;
   text-decoration: line-through;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .price {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
+  line-height: 1.25;
   background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  font-variant-numeric: tabular-nums;
 }
 
-.payback {
-  font-size: 12px;
-  color: #666;
+.priceMeta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.discountBadge {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #e8f7ee;
+  color: #15803d;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.priceIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.priceIndicator.below_market {
+  background: rgba(34, 197, 94, 0.12);
+  color: #15803d;
+}
+
+.priceIndicator.market {
+  background: rgba(102, 112, 133, 0.12);
+  color: #475467;
+}
+
+.priceIndicator.above_market {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
 }
 
 .empty {
@@ -515,13 +640,14 @@
 }
 
 .skeletonCard {
-  border: 1px solid #e5e5e5;
-  border-radius: 12px;
+  border: 1px solid #e8ebf0;
+  border-radius: 14px;
   overflow: hidden;
+  background: #fff;
 }
 
 .skeletonImage {
-  height: 180px;
+  aspect-ratio: 4 / 3;
   background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
@@ -532,6 +658,30 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.skeletonChips {
+  display: flex;
+  gap: 6px;
+}
+
+.skeletonChip {
+  width: 76px;
+  height: 24px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+.skeletonPrice {
+  width: 50%;
+  height: 24px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
 }
 
 .skeletonLine {
@@ -596,20 +746,6 @@
   padding: 0;
 }
 
-.card {
-  min-width: 0;
-  border-color: #e8ebf0;
-  border-radius: 8px;
-  background: var(--color-surface, #fff);
-  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.025);
-}
-
-.card:hover {
-  border-color: #d4dbe5;
-  box-shadow: 0 12px 28px rgba(16, 24, 40, 0.09);
-}
-
-
 .cardTitle {
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -619,7 +755,6 @@
   min-width: 0;
   line-height: 1.4;
 }
-
 
 .price {
   line-height: 1.25;

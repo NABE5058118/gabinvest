@@ -67,3 +67,37 @@ export function getObjectOldPriceLabel(object: ObjectPriceFields): string | null
 export function getDealTypeLabel(dealType?: string | null): string {
   return dealType === 'rent' ? 'Аренда' : 'Продажа';
 }
+
+export function getObjectPricePerSqmLabel(
+  object: ObjectPriceFields & { area?: number | null }
+): string | null {
+  if (object.dealType === 'rent') {
+    if (object.pricePerSqmMin !== null && object.pricePerSqmMin !== undefined) {
+      return `от ${object.pricePerSqmMin.toLocaleString('ru-RU')} ₽/м²`;
+    }
+    if (object.pricePerSqm !== null && object.pricePerSqm !== undefined) {
+      return `${object.pricePerSqm.toLocaleString('ru-RU')} ₽/м²`;
+    }
+    return null;
+  }
+
+  if (object.price !== null && object.price !== undefined
+    && object.area !== null && object.area !== undefined && object.area > 0) {
+    const perSqm = object.pricePerSqm ?? Math.round(object.price / object.area);
+    return `${perSqm.toLocaleString('ru-RU')} ₽/м²`;
+  }
+  if (object.pricePerSqm !== null && object.pricePerSqm !== undefined) {
+    return `${object.pricePerSqm.toLocaleString('ru-RU')} ₽/м²`;
+  }
+  return null;
+}
+
+export function getObjectDiscountPercent(object: ObjectPriceFields): number | null {
+  const oldValue = object.dealType === 'rent' ? object.oldPricePerSqm : object.oldPrice;
+  const newValue = object.dealType === 'rent' ? object.pricePerSqm : object.price;
+  if (oldValue === null || oldValue === undefined || oldValue <= 0
+    || newValue === null || newValue === undefined || newValue >= oldValue) {
+    return null;
+  }
+  return Math.round(((oldValue - newValue) / oldValue) * 100);
+}

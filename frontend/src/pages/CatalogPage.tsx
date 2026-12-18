@@ -1,20 +1,16 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Heart, MapPin, BuildingComplex, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { useFavorites } from '@context/FavoritesContext';
+import { BuildingComplex } from 'lucide-react';
 import { useObjects } from '@utils/useObjects';
 import { DEAL_TYPE_FILTER_OPTIONS } from '@utils/types';
-import { getObjectOldPriceLabel, getObjectPriceLabel } from '@utils/objectPrice';
 import CatalogHeader from '@components/CatalogHeader';
 import CatalogFilters, { type Filters } from '@components/CatalogFilters';
 import ErrorState from '@components/ErrorState';
+import ObjectCard, { ObjectCardSkeleton } from '@components/ObjectCard';
 import styles from '@styles/CatalogPage.module.css';
 
 type SortOption = 'createdAt' | 'price' | 'area' | 'landArea' | 'leaseEndYear';
 
 export default function CatalogPage() {
-  const navigate = useNavigate();
-  const { favoriteIds, toggleFavorite } = useFavorites();
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<Filters>({
     types: [],
@@ -40,24 +36,6 @@ export default function CatalogPage() {
       sortBy: 'createdAt' as SortOption, sortOrder: 'desc' as 'asc' | 'desc',
       leaseEndYearBefore: '', leaseEndYearAfter: '',
     });
-  };
-
-  const typeLabels: Record<string, string> = {
-    'ГАБ': 'ГАБ',
-    'Торговый центр': 'Торговый центр',
-    'Земельный участок': 'Земельный участок',
-    'Офис': 'Офис',
-    'Склад': 'Склад',
-    'Гостиница': 'Гостиница',
-    'Помещение свободного назначения': 'Помещение свободного назначения',
-    'Готовый бизнес': 'Готовый бизнес',
-    'Производство': 'Производство',
-  };
-
-  const priceIndicatorLabels: Record<string, { label: string; icon: typeof TrendingUp }> = {
-    'above_market': { label: 'Выше рынка', icon: TrendingUp },
-    'market': { label: 'По рынку', icon: Minus },
-    'below_market': { label: 'Ниже рынка', icon: TrendingDown },
   };
 
   return (
@@ -94,16 +72,7 @@ export default function CatalogPage() {
 
       {loading ? (
         <div className={styles.list}>
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className={styles.skeletonCard}>
-              <div className={styles.skeletonImage} />
-              <div className={styles.skeletonBody}>
-                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-                <div className={styles.skeletonLine} />
-                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-              </div>
-            </div>
-          ))}
+          <ObjectCardSkeleton count={6} />
         </div>
       ) : error ? (
         <ErrorState title="Не удалось загрузить объекты" description={error} onRetry={refetch} />
@@ -122,106 +91,7 @@ export default function CatalogPage() {
       ) : (
         <div className={styles.list}>
           {objects.map((obj, idx) => (
-            <div
-              key={obj.id}
-              className={`${styles.card} ${obj.isHot ? styles.cardHot : ''}`}
-              onClick={() => navigate(`/objects/${obj.id}`)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  if ((e.target as HTMLElement).closest('button')) return;
-                  e.preventDefault();
-                  navigate(`/objects/${obj.id}`);
-                }
-              }}
-              tabIndex={0}
-              role="link"
-            >
-              <div className={styles.cardImage}>
-                {obj.isHot && <div className={styles.hotBadge} aria-label="Горячий объект">Горячий объект</div>}
-                {obj.images && obj.images.length > 0 ? (
-                  <img
-                    src={obj.images[0].url}
-                    alt={obj.title}
-                    className={styles.cardImg}
-                    width={300}
-                    height={200}
-                    {...(idx === 0 ? { fetchpriority: 'high' } : { loading: 'lazy' })}
-                    decoding="async"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                ) : obj.image ? (
-                  <img
-                    src={obj.image}
-                    alt={obj.title}
-                    className={styles.cardImg}
-                    width={300}
-                    height={200}
-                    {...(idx === 0 ? { fetchpriority: 'high' } : { loading: 'lazy' })}
-                    decoding="async"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <div className={styles.placeholder}>
-                    <BuildingComplex size={64} strokeWidth={1} color="#ccc" />
-                  </div>
-                )}
-                <span className={styles.typeBadge}>{typeLabels[obj.type] || obj.type}</span>
-                {obj.priceIndicator && priceIndicatorLabels[obj.priceIndicator] && (
-                  <span className={`${styles.priceIndicatorBadge} ${styles[obj.priceIndicator]}`}>
-                    {(() => {
-                      const Icon = priceIndicatorLabels[obj.priceIndicator].icon;
-                      return <Icon size={12} strokeWidth={2} />;
-                    })()}
-                    {priceIndicatorLabels[obj.priceIndicator].label}
-                  </span>
-                )}
-                <button
-                  key={obj.id}
-                  type="button"
-                  className={styles.favoriteBtn}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFavorite(obj.id);
-                  }}
-                  aria-label={favoriteIds.has(obj.id) ? 'Убрать из избранного' : 'Добавить в избранное'}
-                >
-                  <Heart
-                    size={20}
-                    strokeWidth={2}
-                    fill={favoriteIds.has(obj.id) ? '#ff0000' : 'none'}
-                  />
-                </button>
-              </div>
-              <div className={styles.cardBody}>
-                <h3 className={styles.cardTitle}>{obj.title}</h3>
-                <p className={styles.cardLocation}>
-                  <MapPin size={12} strokeWidth={2} />
-                  {obj.location}
-                </p>
-                <div className={styles.cardFooter}>
-                  {(() => {
-                    const currentPrice = getObjectPriceLabel(obj);
-                    const oldPrice = getObjectOldPriceLabel(obj);
-                    const showOldPrice = Boolean(oldPrice && oldPrice !== currentPrice);
-                    return (
-                      <span className={styles.priceGroup}>
-                        {showOldPrice && (
-                          <span className={styles.oldPrice} aria-label={`Старая цена: ${oldPrice}`}>
-                            {oldPrice}
-                          </span>
-                        )}
-                        <span className={styles.price}>{currentPrice}</span>
-                      </span>
-                    );
-                  })()}
-                  {obj.paybackYears && <span className={styles.payback}>Окупаемость: {obj.paybackYears} лет</span>}
-                </div>
-              </div>
-            </div>
+            <ObjectCard key={obj.id} object={obj} priority={idx === 0} />
           ))}
         </div>
       )}

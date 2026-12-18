@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { getDealTypeLabel, getObjectOldPriceLabel, getObjectPriceLabel } from '../utils/objectPrice';
+import {
+  getDealTypeLabel,
+  getObjectDiscountPercent,
+  getObjectOldPriceLabel,
+  getObjectPriceLabel,
+  getObjectPricePerSqmLabel,
+} from '../utils/objectPrice';
 
 const ruNumber = (value: number) => value.toLocaleString('ru-RU');
 
@@ -82,6 +88,68 @@ describe('getObjectOldPriceLabel', () => {
   it('returns null when there was no previous price', () => {
     expect(getObjectOldPriceLabel({ dealType: 'sale', price: 100 })).toBeNull();
     expect(getObjectOldPriceLabel({ dealType: 'rent' })).toBeNull();
+  });
+});
+
+describe('getObjectPricePerSqmLabel', () => {
+  it('derives price per square meter for sale objects', () => {
+    expect(
+      getObjectPricePerSqmLabel({ dealType: 'sale', price: 10_000_000, area: 200 })
+    ).toBe(`${ruNumber(50000)} ₽/м²`);
+  });
+
+  it('prefers the stored price per square meter', () => {
+    expect(
+      getObjectPricePerSqmLabel({
+        dealType: 'sale',
+        price: 10_000_000,
+        area: 200,
+        pricePerSqm: 45_000,
+      })
+    ).toBe(`${ruNumber(45000)} ₽/м²`);
+  });
+
+  it('formats rent price per square meter', () => {
+    expect(
+      getObjectPricePerSqmLabel({
+        dealType: 'rent',
+        pricePerSqm: 3500,
+        pricePerSqmMin: 2500,
+      })
+    ).toBe(`от ${ruNumber(2500)} ₽/м²`);
+  });
+
+  it('returns null without price data', () => {
+    expect(getObjectPricePerSqmLabel({ dealType: 'sale', price: 100 })).toBeNull();
+  });
+});
+
+describe('getObjectDiscountPercent', () => {
+  it('calculates a discount for a reduced sale price', () => {
+    expect(
+      getObjectDiscountPercent({
+        dealType: 'sale',
+        oldPrice: 10_000_000,
+        price: 9_000_000,
+      })
+    ).toBe(10);
+  });
+
+  it('returns null when the price increased or did not change', () => {
+    expect(
+      getObjectDiscountPercent({
+        dealType: 'sale',
+        oldPrice: 9_000_000,
+        price: 10_000_000,
+      })
+    ).toBeNull();
+    expect(
+      getObjectDiscountPercent({
+        dealType: 'sale',
+        oldPrice: 10_000_000,
+        price: 10_000_000,
+      })
+    ).toBeNull();
   });
 });
 
