@@ -304,9 +304,11 @@
 }
 
 .emptyText {
-  font-size: 16px;
-  color: #666;
   margin: 0;
+  padding: clamp(48px, 18vh, 140px) 16px;
+  text-align: center;
+  font-size: 16px;
+  color: #667085;
 }
 
 .skeletonCard {

@@ -46,6 +46,15 @@ export default function CasesPage() {
     );
   }
 
+  if (cases.length === 0) {
+    return (
+      <main className={styles.page}>
+        <Header title="Кейсы" />
+        <p className={styles.emptyText}>Кейсов пока нет</p>
+      </main>
+    );
+  }
+
   return (
     <main className={styles.page}>
       <Header title="Кейсы" />
@@ -54,21 +63,11 @@ export default function CasesPage() {
         <p className={styles.introText}>
           Реализованные проекты: как объекты выглядели до и после изменений.
         </p>
-        {cases.length > 0 && (
-          <span className={styles.introCount}>{formatCasesCount(cases.length)}</span>
-        )}
+        <span className={styles.introCount}>{formatCasesCount(cases.length)}</span>
       </div>
 
       <div className={styles.list}>
-        {cases.length === 0 ? (
-          <div className={styles.empty}>
-            <div className={styles.emptyIcon}>
-              <ImageMinus size={64} strokeWidth={1} color="#ccc" />
-            </div>
-            <p className={styles.emptyText}>Кейсы не найдены</p>
-          </div>
-        ) : (
-          cases.map((c, idx) => {
+        {cases.map((c, idx) => {
             const hasBefore = Boolean(c.imageBefore);
             const hasAfter = Boolean(c.imageAfter);
             const hasPair = hasBefore && hasAfter;
@@ -165,8 +164,7 @@ export default function CasesPage() {
                 </div>
               </div>
             );
-          })
-        )}
+          })}
       </div>
     </main>
   );
