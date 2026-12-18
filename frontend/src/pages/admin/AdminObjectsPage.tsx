@@ -46,6 +46,7 @@ type ObjectItem = {
   offerFileName?: string;
   image?: string;
   images?: Array<{ id: string; url: string; sort: number }>;
+  isHot?: boolean;
   moderation?: { status: string };
 };
 
@@ -222,7 +223,10 @@ export default function AdminObjectsPage() {
         {items.map((item) => (
           <div key={item.id} className={styles.item}>
             <div className={styles.itemHeader}>
-              <div className={styles.itemTitle}>{item.title}</div>
+              <div className={styles.itemTitle}>
+                {item.isHot && <span className={styles.hotBadge} aria-label="Горячий объект">Горячий объект</span>}
+                {item.title}
+              </div>
               <StatusBadge
                 status={item.moderation?.status || 'pending'}
                 variant="moderation"

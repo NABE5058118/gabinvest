@@ -282,3 +282,18 @@
     overflow-wrap: anywhere;
   }
 }
+
+
+.hotBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #ff5a3d 0%, #ff8a00 100%);
+  vertical-align: middle;
+}

@@ -26,6 +26,7 @@ type ObjectItem = {
   annualRevenue?: number;
   leaseEndYear?: number | null;
   priceIndicator?: string;
+  isHot?: boolean;
   description?: string;
   image?: string;
   images?: Array<{ id: string; url: string; sort: number }>;
@@ -55,6 +56,7 @@ export default function AdminObjectForm() {
     annualRevenue: '',
     leaseEndYear: '',
     priceIndicator: '',
+    isHot: false,
     description: '',
   });
   const [moderationStatus, setModerationStatus] = useState('pending');
@@ -107,6 +109,7 @@ export default function AdminObjectForm() {
             annualRevenue: data.annualRevenue ? String(data.annualRevenue) : '',
             leaseEndYear: data.leaseEndYear ? String(data.leaseEndYear) : '',
             priceIndicator: data.priceIndicator || '',
+            isHot: Boolean(data.isHot),
             description: data.description || '',
           });
         setExistingImages((data.images || []).map((img: { id: string; url: string }) => ({ id: img.id, url: img.url })));
@@ -199,6 +202,7 @@ export default function AdminObjectForm() {
       annualRevenue: data.annualRevenue ? String(data.annualRevenue) : '',
       leaseEndYear: data.leaseEndYear ? String(data.leaseEndYear) : '',
       priceIndicator: data.priceIndicator || '',
+      isHot: Boolean(data.isHot),
       description: data.description || '',
     });
     setExistingImages((data.images || []).map((img) => ({ id: img.id, url: img.url })));
@@ -243,6 +247,7 @@ export default function AdminObjectForm() {
       annualRevenue: form.annualRevenue ? Number(form.annualRevenue) : null,
       leaseEndYear: form.leaseEndYear ? Number(form.leaseEndYear) : null,
       priceIndicator: form.priceIndicator || null,
+      isHot: form.isHot,
       description: form.description || null,
       image: existingImages[0]?.url || null,
     };
@@ -636,6 +641,19 @@ export default function AdminObjectForm() {
             <option value="market">По рынку</option>
             <option value="above_market">Выше рынка</option>
           </select>
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="isHot" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+            <input
+              id="isHot"
+              type="checkbox"
+              checked={form.isHot}
+              onChange={(e) => setForm({ ...form, isHot: e.target.checked })}
+            />
+            Горячий объект
+          </label>
+          <p className={styles.hint}>Горячие объекты показываются первыми в каталоге.</p>
         </div>
 
         <div className={styles.field}>

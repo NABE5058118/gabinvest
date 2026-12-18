@@ -160,6 +160,7 @@ const objectBaseSchema = z.object({
   annualRevenue: z.coerce.number().int().positive().nullable().optional(),
   leaseEndYear: z.coerce.number().int().min(1900).max(2100).nullable().optional(),
   priceIndicator: z.enum(priceIndicatorEnum).nullable().optional(),
+  isHot: z.boolean().optional(),
   description: z.string().max(5000).nullable().optional(),
   image: z.string().nullable().optional(),
 });
@@ -381,6 +382,7 @@ router.post('/objects', requireAdmin, async (req: Request, res: Response) => {
         annualRevenue: data.annualRevenue ?? null,
         leaseEndYear: data.leaseEndYear ?? null,
         priceIndicator: data.priceIndicator || null,
+        isHot: data.isHot ?? false,
         description: data.description || null,
         image: data.image || null,
         moderation: { create: { status: 'pending' } },
@@ -421,6 +423,7 @@ router.put('/objects/:id', requireAdmin, async (req: Request, res: Response) => 
     if (data.annualRevenue !== undefined) updateData.annualRevenue = data.annualRevenue;
     if (data.leaseEndYear !== undefined) updateData.leaseEndYear = data.leaseEndYear;
     if (data.priceIndicator !== undefined) updateData.priceIndicator = data.priceIndicator;
+    if (data.isHot !== undefined) updateData.isHot = data.isHot;
     if (data.description !== undefined) updateData.description = data.description;
     if (data.image !== undefined) updateData.image = data.image;
 

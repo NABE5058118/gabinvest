@@ -101,7 +101,10 @@ router.get('/', async (req: Request, res: Response) => {
       const [objects, total] = await Promise.all([
         prisma.object.findMany({
           where,
-          orderBy: { [q.sortBy]: q.sortOrder } as any,
+          orderBy: [
+            { isHot: 'desc' as const },
+            { [q.sortBy]: q.sortOrder } as any,
+          ],
           skip: (q.page - 1) * q.limit,
           take: q.limit,
           select: {
@@ -125,6 +128,7 @@ router.get('/', async (req: Request, res: Response) => {
             annualRevenue: true,
             leaseEndYear: true,
             priceIndicator: true,
+            isHot: true,
             createdAt: true,
             updatedAt: true,
             offerFileUrl: true,
@@ -196,6 +200,7 @@ router.get('/:id', async (req: Request, res: Response) => {
         annualRevenue: true,
         leaseEndYear: true,
         priceIndicator: true,
+        isHot: true,
         createdAt: true,
         updatedAt: true,
         offerFileUrl: true,

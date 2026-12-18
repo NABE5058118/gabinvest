@@ -28,6 +28,7 @@ export interface ObjectType {
   annualRevenue?: number;
   leaseEndYear?: number | null;
   priceIndicator?: 'below_market' | 'market' | 'above_market';
+  isHot?: boolean;
   images?: Array<{ id: string; url: string; sort: number }>;
   offerFileUrl?: string;
   offerFileName?: string;

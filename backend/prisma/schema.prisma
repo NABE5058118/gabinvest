@@ -118,6 +118,7 @@ model Object {
   annualRevenue   Int?
   leaseEndYear    Int?
   priceIndicator  PriceIndicator?
+  isHot           Boolean     @default(false)
   @@index([city])
   @@index([type])
   @@index([price])
@@ -126,6 +127,7 @@ model Object {
   @@index([createdAt])
   @@index([city, type, price])
   @@index([city, price])
+  @@index([isHot])
   images          ObjectImage[]
   offerFileUrl    String?
   offerFileName   String?

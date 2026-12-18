@@ -123,7 +123,7 @@ export default function CatalogPage() {
           {objects.map((obj, idx) => (
             <div
               key={obj.id}
-              className={styles.card}
+              className={`${styles.card} ${obj.isHot ? styles.cardHot : ''}`}
               onClick={() => navigate(`/objects/${obj.id}`)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -136,6 +136,7 @@ export default function CatalogPage() {
               role="link"
             >
               <div className={styles.cardImage}>
+                {obj.isHot && <div className={styles.hotBadge} aria-label="Горячий объект">Горячий объект</div>}
                 {obj.images && obj.images.length > 0 ? (
                   <img
                     src={obj.images[0].url}
