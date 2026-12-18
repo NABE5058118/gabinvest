@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@context/AuthContext';
 import { api } from '@utils/api';
 import Header from '@components/Header';
-import { Copy, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Copy, Check, CheckCircle2, AlertCircle } from 'lucide-react';
 import styles from '@styles/LinkTelegramPage.module.css';
 
 export default function LinkTelegramPage() {
@@ -24,6 +24,7 @@ export default function LinkTelegramPage() {
     return null;
   });
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(() => {
     const stored = localStorage.getItem(CODE_STORAGE_CODE);
@@ -140,9 +141,20 @@ export default function LinkTelegramPage() {
     }
   };
 
-  const handleCopy = () => {
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopy = async () => {
     if (!code) return;
-    navigator.clipboard.writeText(`/link ${code}`);
+    try {
+      await navigator.clipboard.writeText(`/link ${code}`);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   };
 
   const handleBack = () => {
@@ -193,11 +205,21 @@ export default function LinkTelegramPage() {
           <div className={styles.codeCard}>
             <div className={styles.codeHeader}>
               <h2 className={styles.codeTitle}>Ваш код привязки</h2>
-              <button className={styles.copyBtn} onClick={handleCopy} title="Скопировать">
-                <Copy size={18} strokeWidth={2} />
+              <button
+                className={styles.copyBtn}
+                onClick={handleCopy}
+                title={copied ? 'Код скопирован' : 'Скопировать'}
+                aria-label={copied ? 'Код скопирован' : 'Скопировать код'}
+              >
+                {copied ? <Check size={18} strokeWidth={2} /> : <Copy size={18} strokeWidth={2} />}
               </button>
             </div>
             <div className={styles.codeValue}>{code}</div>
+            {copied && (
+              <p className={styles.copiedHint} role="status" aria-live="polite">
+                Код скопирован
+              </p>
+            )}
             {expired ? (
               <p className={styles.timerExpired}>Код истёк. Запросите новый.</p>
             ) : (

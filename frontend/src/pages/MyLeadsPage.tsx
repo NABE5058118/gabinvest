@@ -136,7 +136,19 @@ export default function MyLeadsPage() {
         )}
         {error && <ErrorState title="Ошибка" description={error} onRetry={fetchLeads} />}
         {!loading && !error && leads.length === 0 && (
-          <div className={styles.empty}>У вас пока нет заявок</div>
+          <div className={styles.empty}>
+            <p className={styles.emptyTitle}>У вас пока нет заявок</p>
+            <p className={styles.emptyText}>
+              Выберите интересующий объект в каталоге и оставьте заявку — мы свяжемся с вами.
+            </p>
+            <button
+              type="button"
+              className={styles.emptyBtn}
+              onClick={() => navigate('/')}
+            >
+              Перейти в каталог
+            </button>
+          </div>
         )}
         <div className={styles.list}>
           {sortedLeads.map((lead) => (
@@ -157,6 +169,13 @@ export default function MyLeadsPage() {
                 </div>
               </div>
               <div className={styles.itemMeta}>
+                {lead.object && (lead.object.location || lead.object.price) && (
+                  <div className={styles.itemObjectMeta}>
+                    {[lead.object.location, lead.object.price ? `${lead.object.price.toLocaleString('ru-RU')} ₽` : null]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                )}
                 <div><strong>Телефон:</strong> {lead.phone}</div>
                 {lead.comment && <div><strong>Комментарий:</strong> {lead.comment}</div>}
                 <div><strong>Дата:</strong> {formatDate(lead.createdAt)}</div>

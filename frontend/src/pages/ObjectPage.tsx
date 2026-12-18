@@ -24,6 +24,7 @@ import {
 import { api, getErrorMessage } from '@utils/api';
 import Header from '@components/Header';
 import ErrorState from '@components/ErrorState';
+import LeadRequestModal, { type LeadRequestMode } from '@components/LeadRequestModal';
 import styles from '@styles/ObjectPage.module.css';
 
 const formatCurrency = (amount?: number) => {
@@ -54,6 +55,7 @@ const ObjectPage = () => {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
+  const [requestModal, setRequestModal] = useState<LeadRequestMode | null>(null);
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
 
@@ -86,6 +88,7 @@ const ObjectPage = () => {
     setSelectedImageIndex(0);
     setLightboxOpen(false);
     setDescriptionExpanded(false);
+    setRequestModal(null);
   }, [id]);
 
   const allImages = useMemo(() => {
@@ -281,21 +284,21 @@ const ObjectPage = () => {
       <button
         type="button"
         className={styles.primaryBtn}
-        onClick={() => navigate(`/objects/${id}/lead`)}
+        onClick={() => setRequestModal('consultation')}
       >
         Оставить заявку
       </button>
       <button
         type="button"
         className={styles.secondaryBtn}
-        onClick={() => navigate(`/objects/${id}/offer`)}
+        onClick={() => setRequestModal('presentation')}
       >
         Запросить презентацию
       </button>
       <button
         type="button"
         className={styles.managerLink}
-        onClick={() => navigate(`/objects/${id}/lead`)}
+        onClick={() => setRequestModal('manager')}
       >
         <MessageCircle size={16} strokeWidth={2} />
         Связаться с менеджером
@@ -507,6 +510,14 @@ const ObjectPage = () => {
           </section>
         )}
       </div>
+
+      {requestModal && (
+        <LeadRequestModal
+          mode={requestModal}
+          object={{ id: object.id, title: object.title, location: object.location }}
+          onClose={() => setRequestModal(null)}
+        />
+      )}
 
       {lightboxOpen && mainImage && (
         <div

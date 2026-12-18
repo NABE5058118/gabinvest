@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import ProfilePage from '@pages/ProfilePage';
-import { AuthProvider, useAuth } from '@context/AuthContext';
+import { AuthProvider } from '@context/AuthContext';
+import { FavoritesProvider } from '@context/FavoritesContext';
 import { api } from '@utils/api';
 
 vi.mock('@utils/api', () => ({
@@ -18,7 +19,9 @@ vi.mock('@utils/api', () => ({
 function renderWithProviders(ui: React.ReactElement) {
   return render(
     <BrowserRouter>
-      <AuthProvider>{ui}</AuthProvider>
+      <AuthProvider>
+        <FavoritesProvider>{ui}</FavoritesProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

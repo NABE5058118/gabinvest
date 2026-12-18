@@ -18,6 +18,7 @@ type User = {
   username?: string;
   telegramId?: string;
   role?: string;
+  createdAt?: string;
 };
 
 type AuthContextValue = {
