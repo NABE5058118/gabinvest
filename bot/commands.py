@@ -266,6 +266,29 @@ def setup(router, backend) -> None:
         if tg_user is None:
             await query.answer("Не удалось оформить подписку. Попробуйте позже.")
             return
+        catalog_keyboard = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="Открыть каталог",
+                        web_app=WebAppInfo(url=WEB_APP_URL),
+                    )
+                ]
+            ]
+        )
+
+        async def finish_subscription(message_text: str) -> None:
+            if query.message is None:
+                return
+            try:
+                await query.message.edit_reply_markup(reply_markup=catalog_keyboard)
+            except Exception:  # noqa: BLE001, S110
+                pass
+            try:
+                await query.message.answer(message_text)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Notify subscribe confirmation message failed: %s", exc)
+
         try:
             status = await backend.notify_status(tg_user.id)
             already = (
@@ -275,11 +298,9 @@ def setup(router, backend) -> None:
             )
             if already:
                 await query.answer("ℹ️ Вы уже подписаны")
-                if query.message is not None:
-                    try:
-                        await query.message.edit_reply_markup(reply_markup=None)
-                    except Exception:  # noqa: BLE001, S110
-                        pass
+                await finish_subscription(
+                    "ℹ️ Вы уже подписаны на уведомления о новых объектах."
+                )
                 return
             result = await backend.notify_subscribe(tg_user.id)
             subscribed = (
@@ -289,8 +310,15 @@ def setup(router, backend) -> None:
             )
             if subscribed:
                 await query.answer("✅ Подписка оформлена")
+                await finish_subscription(
+                    "✅ Вы подписаны на уведомления о новых объектах.\n"
+                    "Отписаться можно командой /unsubscribe."
+                )
             else:
-                await query.answer("ℹ️ Вы уже были подписаны")
+                await query.answer("ℹ️ Вы уже подписаны")
+                await finish_subscription(
+                    "ℹ️ Вы уже подписаны на уведомления о новых объектах."
+                )
         except Exception as exc:  # noqa: BLE001
             logger.warning("Notify subscribe callback failed: %s", exc)
             await query.answer("Не удалось оформить подписку. Попробуйте позже.")
