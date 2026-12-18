@@ -40,12 +40,12 @@
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #171923 0%, #0f3460 100%);
+  background: linear-gradient(135deg, #171923 0%, #343a46 100%);
   color: #fff;
   font-size: 21px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  box-shadow: 0 6px 16px rgba(15, 52, 96, 0.2);
+  box-shadow: 0 6px 16px rgba(23, 25, 35, 0.2);
 }
 
 .profileInfo {
@@ -73,7 +73,7 @@
   display: block;
   margin-top: 4px;
   padding: 0;
-  color: #2563eb;
+  color: #171923;
   font-size: 13px;
   line-height: 1.4;
   text-align: left;
@@ -107,7 +107,7 @@
 }
 
 .editBtn:hover {
-  background: #eef2f8;
+  background: #f2f4f7;
   border-color: #cfd6e2;
 }
 
@@ -142,7 +142,7 @@
 
 .contactMissing {
   padding: 0;
-  color: #2563eb;
+  color: #171923;
   font-size: 13px;
   font-weight: 600;
   text-align: left;
@@ -172,8 +172,8 @@
 }
 
 .badgeSuccess {
-  background: #ecfdf3;
-  color: #067647;
+  background: #171923;
+  color: #fff;
 }
 
 .badgeMuted {
@@ -300,8 +300,8 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: #f0f4ff;
-  color: #2b4c8c;
+  background: #f2f4f7;
+  color: #171923;
 }
 
 .menuText {
@@ -338,7 +338,7 @@
   height: 24px;
   padding: 0 7px;
   border-radius: 999px;
-  background: #eef2f8;
+  background: #f2f4f7;
   color: #344054;
   font-size: 12px;
   font-weight: 700;
@@ -348,21 +348,22 @@
   flex: 0 0 auto;
   padding: 4px 9px;
   border-radius: 999px;
-  background: #f0f4ff;
-  color: #2b4c8c;
+  background: #f2f4f7;
+  color: #171923;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .statusPillSuccess {
-  background: #ecfdf3;
-  color: #067647;
+  background: #171923;
+  color: #fff;
 }
 
 /* Danger action */
 .dangerItem {
   position: relative;
+  background: #f2f4f7;
 }
 
 .dangerItem::before {
@@ -372,24 +373,28 @@
   right: 14px;
   left: 14px;
   height: 1px;
-  background: #eef0f4;
+  background: #e4e7ec;
 }
 
 .dangerItem:hover {
-  background: #fff6f5;
+  background: #e7eaef;
 }
 
 .menuIconDanger {
-  background: #fef3f2;
-  color: #b42318;
+  background: #e4e7ec;
+  color: #101828;
 }
 
 .dangerItem .menuText > span:first-child {
-  color: #b42318;
+  color: #101828;
+}
+
+.dangerItem .menuHint {
+  color: #667085;
 }
 
 .dangerItem .menuItemRight {
-  color: #e6a5a0;
+  color: #667085;
 }
 
 /* Delete account modal */
@@ -449,8 +454,8 @@
   height: 46px;
   margin-bottom: 14px;
   border-radius: 14px;
-  background: #fef3f2;
-  color: #b42318;
+  background: #f2f4f7;
+  color: #171923;
 }
 
 .deleteModal h2 {
@@ -470,10 +475,10 @@
 .deleteError {
   margin-bottom: 14px;
   padding: 10px 12px;
-  border: 1px solid #ffd9d9;
+  border: 1px solid #dfe3ea;
   border-radius: 8px;
-  background: #fff1f1;
-  color: #b42318;
+  background: #f5f7fb;
+  color: #171923;
   font-size: 13px;
   line-height: 1.4;
 }
@@ -495,7 +500,7 @@
 
 .deleteCheckbox input {
   margin-top: 2px;
-  accent-color: #b42318;
+  accent-color: #171923;
 }
 
 .deleteSubmitBtn,
@@ -511,7 +516,7 @@
 
 .deleteSubmitBtn {
   border: none;
-  background: #b42318;
+  background: #171923;
   color: #fff;
 }
 
@@ -549,7 +554,7 @@
 }
 
 .legalLink {
-  color: #3b82f6;
+  color: #171923;
   text-decoration: none;
   cursor: pointer;
 }
@@ -569,7 +574,7 @@
 .contactMissing:focus-visible,
 .nameHint:focus-visible,
 .deleteModalClose:focus-visible {
-  outline: 3px solid rgba(59, 130, 246, 0.45);
+  outline: 3px solid rgba(23, 25, 35, 0.35);
   outline-offset: 2px;
 }
 

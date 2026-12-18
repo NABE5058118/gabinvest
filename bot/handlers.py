@@ -171,6 +171,8 @@ async def handle_lead_notify(request: web.Request) -> web.Response:
         data = await request.json()
     except Exception:  # noqa: BLE001
         return web.json_response({"error": "invalid json"}, status=400)
+    if not isinstance(data, dict):
+        return web.json_response({"error": "invalid json"}, status=400)
 
     text = data.get("text")
     if not text:
@@ -310,6 +312,11 @@ async def handle_object_notify(request: web.Request) -> web.Response:
         if not tg_id:
             logger.warning("Object-notify: subscriber missing telegramId: %s", sub)
             return False
+        try:
+            chat_id = int(tg_id)
+        except (TypeError, ValueError):
+            logger.warning("Object-notify: invalid subscriber telegramId: %s", sub)
+            return False
 
         async with SEND_SEMAPHORE:
             if image:
@@ -317,7 +324,7 @@ async def handle_object_notify(request: web.Request) -> web.Response:
                 if img_bytes:
                     ok = await send_with_retry(
                         bot=bot_instance,
-                        chat_id=int(tg_id),
+                        chat_id=chat_id,
                         photo=BufferedInputFile(img_bytes, filename="photo.jpg"),
                         caption=text,
                         reply_markup=InlineKeyboardMarkup(
@@ -342,7 +349,7 @@ async def handle_object_notify(request: web.Request) -> web.Response:
 
             ok = await send_with_retry(
                 bot=bot_instance,
-                chat_id=int(tg_id),
+                chat_id=chat_id,
                 text=text,
                 reply_markup=InlineKeyboardMarkup(
                     inline_keyboard=[
@@ -477,11 +484,16 @@ async def handle_price_notify(request: web.Request) -> web.Response:
         if not tg_id:
             logger.warning("Price-notify: subscriber missing telegramId: %s", sub)
             return False
+        try:
+            chat_id = int(tg_id)
+        except (TypeError, ValueError):
+            logger.warning("Price-notify: invalid subscriber telegramId: %s", sub)
+            return False
 
         async with SEND_SEMAPHORE:
             ok = await send_with_retry(
                 bot=bot_instance,
-                chat_id=int(tg_id),
+                chat_id=chat_id,
                 text=text,
                 reply_markup=InlineKeyboardMarkup(
                     inline_keyboard=[
@@ -511,6 +523,8 @@ async def handle_status_notify(request: web.Request) -> web.Response:
     try:
         data = await request.json()
     except Exception:  # noqa: BLE001
+        return web.json_response({"error": "invalid json"}, status=400)
+    if not isinstance(data, dict):
         return web.json_response({"error": "invalid json"}, status=400)
 
     client_tg_id = data.get("clientTelegramId")

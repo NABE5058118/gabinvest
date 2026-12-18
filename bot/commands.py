@@ -194,6 +194,15 @@ def setup(router, backend) -> None:
             "/help — эта справка\n\n"
         )
 
+    def _backend_error(result) -> bool:
+        return not isinstance(result, dict) or bool(result.get("_error"))
+
+    async def sync_user_best_effort(tg_user) -> None:
+        try:
+            await backend.sync_user(tg_user)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("User sync before notify failed: %s", exc)
+
     @router.message(Command("subscribe"))
     async def subscribe_command(message: types.Message):
         tg_user = message.from_user
@@ -201,29 +210,28 @@ def setup(router, backend) -> None:
             await message.answer("Не удалось оформить подписку. Попробуйте позже.")
             return
         try:
+            await sync_user_best_effort(tg_user)
             status = await backend.notify_status(tg_user.id)
-            already = (
-                bool(status.get("subscribed", False))
-                if isinstance(status, dict)
-                else False
-            )
-            if already:
+            if _backend_error(status):
+                logger.warning("Notify status failed: %s", status)
+                await message.answer(
+                    "Не удалось проверить статус подписки. Попробуйте позже."
+                )
+                return
+            if bool(status.get("subscribed", False)):
                 await message.answer(
                     "ℹ️ Вы уже подписаны на уведомления о новых объектах."
                 )
                 return
             result = await backend.notify_subscribe(tg_user.id)
-            subscribed = (
-                bool(result.get("subscribed", False))
-                if isinstance(result, dict)
-                else False
-            )
-            if subscribed:
+            if _backend_error(result):
+                logger.warning("Notify subscribe failed: %s", result)
+                await message.answer("Не удалось оформить подписку. Попробуйте позже.")
+                return
+            if bool(result.get("subscribed", False)):
                 await message.answer("✅ Вы подписаны на уведомления о новых объектах.")
             else:
-                await message.answer(
-                    "ℹ️ Вы уже были подписаны. При необходимости используйте /unsubscribe."
-                )
+                await message.answer("Не удалось оформить подписку. Попробуйте позже.")
         except Exception as exc:  # noqa: BLE001
             logger.warning("Subscribe failed: %s", exc)
             await message.answer("Не удалось оформить подписку. Попробуйте позже.")
@@ -235,27 +243,28 @@ def setup(router, backend) -> None:
             await message.answer("Не удалось отписаться. Попробуйте позже.")
             return
         try:
+            await sync_user_best_effort(tg_user)
             status = await backend.notify_status(tg_user.id)
-            already = (
-                bool(status.get("subscribed", False))
-                if isinstance(status, dict)
-                else False
-            )
-            if not already:
+            if _backend_error(status):
+                logger.warning("Notify status failed: %s", status)
+                await message.answer(
+                    "Не удалось проверить статус подписки. Попробуйте позже."
+                )
+                return
+            if not bool(status.get("subscribed", False)):
                 await message.answer(
                     "ℹ️ Вы не были подписаны на уведомления о новых объектах."
                 )
                 return
             result = await backend.notify_unsubscribe(tg_user.id)
-            subscribed = (
-                bool(result.get("subscribed", False))
-                if isinstance(result, dict)
-                else False
-            )
-            if not subscribed:
+            if _backend_error(result):
+                logger.warning("Notify unsubscribe failed: %s", result)
+                await message.answer("Не удалось отписаться. Попробуйте позже.")
+                return
+            if not bool(result.get("subscribed", False)):
                 await message.answer("✅ Вы отписаны от уведомлений о новых объектах.")
             else:
-                await message.answer("ℹ️ Вы не были подписаны.")
+                await message.answer("Не удалось отписаться. Попробуйте позже.")
         except Exception as exc:  # noqa: BLE001
             logger.warning("Unsubscribe failed: %s", exc)
             await message.answer("Не удалось отписаться. Попробуйте позже.")
@@ -290,35 +299,33 @@ def setup(router, backend) -> None:
                 logger.warning("Notify subscribe confirmation message failed: %s", exc)
 
         try:
+            await sync_user_best_effort(tg_user)
             status = await backend.notify_status(tg_user.id)
-            already = (
-                bool(status.get("subscribed", False))
-                if isinstance(status, dict)
-                else False
-            )
-            if already:
+            if _backend_error(status):
+                logger.warning("Notify status failed: %s", status)
+                await query.answer(
+                    "Не удалось проверить статус подписки. Попробуйте позже."
+                )
+                return
+            if bool(status.get("subscribed", False)):
                 await query.answer("ℹ️ Вы уже подписаны")
                 await finish_subscription(
                     "ℹ️ Вы уже подписаны на уведомления о новых объектах."
                 )
                 return
             result = await backend.notify_subscribe(tg_user.id)
-            subscribed = (
-                bool(result.get("subscribed", False))
-                if isinstance(result, dict)
-                else False
-            )
-            if subscribed:
+            if _backend_error(result):
+                logger.warning("Notify subscribe failed: %s", result)
+                await query.answer("Не удалось оформить подписку. Попробуйте позже.")
+                return
+            if bool(result.get("subscribed", False)):
                 await query.answer("✅ Подписка оформлена")
                 await finish_subscription(
                     "✅ Вы подписаны на уведомления о новых объектах.\n"
                     "Отписаться можно командой /unsubscribe."
                 )
             else:
-                await query.answer("ℹ️ Вы уже подписаны")
-                await finish_subscription(
-                    "ℹ️ Вы уже подписаны на уведомления о новых объектах."
-                )
+                await query.answer("Не удалось оформить подписку. Попробуйте позже.")
         except Exception as exc:  # noqa: BLE001
             logger.warning("Notify subscribe callback failed: %s", exc)
             await query.answer("Не удалось оформить подписку. Попробуйте позже.")

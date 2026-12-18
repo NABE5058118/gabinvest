@@ -131,7 +131,7 @@
 .submitBtn {
   min-height: 48px;
   border-radius: 10px;
-  background: var(--color-primary, #14213d);
+  background: #171923;
 }
 
 @media (min-width: 768px) {
